@@ -44,7 +44,7 @@ function syncPlayEffects(previous,next){
  const added=(next.logs||[]).filter(l=>!seen.has(`${l.at}:${l.msg}`));
  for(const log of added.slice().reverse()){if(!/[✦✨⚡🪞⛓️🔒🌀⚖️]/u.test(log.msg)&&!log.msg.includes('발동')&&!log.msg.includes('전설의 한 수'))continue;const found=augments.find(x=>log.msg.includes(x.name));if(found){PlayFX.augment(found,'특수 능력','효과 발동');break;}}
 }
-function clearSession(){PlayFX.cancel();if(rareTimer)clearTimeout(rareTimer);$('rareEventOverlay').classList.add('hidden');$('secretRevealOverlay').classList.add('hidden');rareSeenForRoom.clear();secretSeenForRoom.clear();session=null;sessionStorage.removeItem('yut-session');localStorage.removeItem('yut-recent-session');if(events){events.close();events=null;}state=null;showHome();}
+function clearSession(){PlayFX.cancel();if(rareTimer)clearTimeout(rareTimer);$('rareEventOverlay').classList.add('hidden');$('secretRevealOverlay').classList.add('hidden');$('settingsOverlay').classList.add('hidden');$('stoppedOverlay').classList.add('hidden');rareSeenForRoom.clear();secretSeenForRoom.clear();session=null;sessionStorage.removeItem('yut-session');localStorage.removeItem('yut-recent-session');if(events){events.close();events=null;}state=null;showHome();}
 function isMine(){return state?.turn?.playerId===state?.me&&state.status==='playing';}
 function canMove(){const team=myTeam();return isMine()||(state?.status==='playing'&&state?.mode==='team'&&state?.turn?.teamId===team?.id&&(team?.augments?.includes('n05')||team?.copiedAugments?.some(x=>x.id==='n05')));}
 function myPlayer(){return state?.players.find(p=>p.id===state.me);}
@@ -64,25 +64,25 @@ async function enter(type){if(busy)return;const name=$('nickname').value.trim();
  catch(e){toast(e.message);}finally{busy=false;$('createBtn').disabled=false;$('joinBtn').disabled=false;}}
 async function action(type,payload={}){if(busy||!session)return;busy=true;try{await api('/api/action',{code:session.code,token:session.token,type,payload});return true;}catch(e){toast(e.message);return false;}finally{busy=false;}}
 function render(){if(!state)return;$('homeView').classList.add('hidden');$('roomView').classList.remove('hidden');$('roomCodeDisplay').textContent=state.code;
- const peopleCount=state.players.length;const game=state.status!=='lobby';$('roomHeadline').textContent=game?'전장이 열렸습니다':'전장 대기실';$('roomHint').textContent=game?`${state.mode==='team'?'2인 팀전':'개인전'} · ${peopleCount}명 참가 · ${state.round}라운드`:'친구들과 같은 서버에 접속하고 방 코드를 공유하세요.';
- $('leaveBtn').classList.toggle('hidden',game);$('lobbyView').classList.toggle('hidden',game);$('gameView').classList.toggle('hidden',!game);if(!game){renderLobby();$('draftOverlay').classList.add('hidden');$('winOverlay').classList.add('hidden');return;}
- renderGame();renderDraft();renderWin();}
+ const peopleCount=state.players.filter(p=>!p.left).length;const game=state.status!=='lobby';$('roomHeadline').textContent=game?'게임 진행 중':'전장 대기실';$('roomHint').textContent=game?`${state.mode==='team'?'2인 팀전':'개인전'} · ${peopleCount}명 참가 · ${state.round}라운드`:'친구들에게 방 코드를 보내 함께 플레이하세요.';
+ $('leaveBtn').classList.toggle('hidden',game);$('settingsFloatingBtn').classList.toggle('hidden',!game);$('lobbyView').classList.toggle('hidden',game);$('gameView').classList.toggle('hidden',!game);if(!game){renderLobby();$('draftOverlay').classList.add('hidden');$('winOverlay').classList.add('hidden');return;}
+ renderGame();renderDraft();renderWin();renderStopOverlay();renderMatchSettings();}
 function renderLobby(){const mine=myPlayer();$('memberCount').textContent=`${state.players.length}/10`;$('modeBadge').textContent=state.mode==='team'?'⚔ 2인 팀전':'♟ 개인전';
  $('lobbyWaiting').classList.toggle('hidden',state.players.length>=10);
- $('lobbyWaitingTitle').textContent=state.mode==='team'?'동료와 팀을 완성하세요':'함께할 동료를 기다리는 중';
- $('lobbyWaitingHint').textContent=state.mode==='team'?'각 팀을 2명씩 구성하면 대결을 시작할 수 있어요.':'방 코드를 친구에게 보내고 참가자를 모아보세요.';
+ $('lobbyWaitingTitle').textContent=state.mode==='team'?'각 팀에 두 명씩 모여 주세요':'함께할 참가자를 기다리는 중';
+ $('lobbyWaitingHint').textContent=state.mode==='team'?'각 팀을 2명씩 구성하면 대결을 시작할 수 있어요.':'방 코드를 친구에게 보내고 참가자를 모아 보세요.';
  $('lobbySeats').innerHTML=Array.from({length:10},(_,i)=>`<span class="waiting-seat ${i<state.players.length?'filled':''}" title="${i<state.players.length?'참가 중':'대기 중'}"></span>`).join('');
  $('lobbyPlayers').innerHTML=state.players.map((p,pi)=>`<div class="lobby-person"><div class="avatar zodiac-lobby-avatar">${zodiacAvatar(ZODIAC_ANIMALS[state.mode==='team'?ZODIAC_TEAM_ORDER[p.teamIndex%5]:pi%12])}</div><div class="person-details"><b>${escapeHtml(p.name)}${p.isHost?'<span class="host-tag">방장</span>':''}</b><small class="${p.online?'online-indicator':'offline-indicator'}">${p.online?'● 접속 중':'○ 연결 대기'}${p.id===state.me?' · 나':''}</small></div>${mine?.isHost&&p.id!==state.me?`<button class="kick-btn" data-kick="${p.id}">내보내기</button>`:''}</div>`).join('');
  $('teamLobby').classList.toggle('hidden',state.mode!=='team');
  if(state.mode==='team'){$('teamLobby').innerHTML=['홍련','청랑','황금','자운','비취'].map((name,i)=>{const colors=['#ff667e','#56b5ff','#f7bd5d','#b38afa','#59d7a9'];const people=state.players.filter(p=>p.teamIndex===i);const selected=mine?.teamIndex===i;return `<div class="team-slot ${selected?'mine':''}" style="--team-color:${colors[i]}"><h4>${zodiacAvatar(ZODIAC_ANIMALS[ZODIAC_TEAM_ORDER[i]],'team-animal')}${i+1}팀 · ${name} <small>${people.length}/2</small></h4><div class="slot-person">${people[0]?escapeHtml(people[0].name):'<span class="slot-empty">빈자리</span>'}</div><div class="slot-person">${people[1]?escapeHtml(people[1].name):'<span class="slot-empty">빈자리</span>'}</div><button class="join-team" data-team="${i}" ${people.length>=2&&!selected?'disabled':''}>${selected?'✓ 내 팀':people.length>=2?'정원 마감':'이 팀 선택'}</button></div>`}).join('');}
  const isHost=!!mine?.isHost,counts=Array.from({length:5},(_,i)=>state.players.filter(p=>p.teamIndex===i).length);const fullTeams=counts.filter(x=>x===2).length;
- $('startConditions').innerHTML=state.mode==='solo'?`<p>♟ <strong>개인전</strong> · 각각 말 4개 사용</p><p>👥 현재 <strong>${state.players.length}명</strong> (2~10명 필요)</p><p>✨ 매 증강 라운드마다 개인별 카드 선택</p>`:`<p>⚔ <strong>2인 1팀</strong> · 팀당 말 4개 공유</p><p>👥 현재 <strong>${state.players.length}명</strong> · 완성된 팀 <strong>${fullTeams}개</strong></p><p>✓ 모든 참가 팀을 2명으로 맞춰야 시작할 수 있어요.</p>`;
+ $('startConditions').innerHTML=state.mode==='solo'?`<p>♟ <strong>개인전</strong> · 각각 말 4개 사용</p><p>👥 현재 <strong>${state.players.length}명</strong> (2~10명 필요)</p><p>✨ 증강 라운드마다 각자 카드 1장 선택</p>`:`<p>⚔ <strong>2인 1팀</strong> · 팀당 말 4개 공유</p><p>👥 현재 <strong>${state.players.length}명</strong> · 완성된 팀 <strong>${fullTeams}개</strong></p><p>✓ 참가하는 모든 팀을 2명씩 구성해야 시작할 수 있어요.</p>`;
  const settings=state.settings||{draftSeconds:45,rerolls:1,nakRate:2};
  if(!settingsDirty){$('settingSeconds').value=String(settings.draftSeconds);$('settingRerolls').value=String(settings.rerolls);$('settingNakRate').value=String(settings.nakRate??2);}
  $('settingSeconds').disabled=!isHost;$('settingRerolls').disabled=!isHost;$('settingNakRate').disabled=!isHost;
  $('saveSettingsBtn').classList.toggle('hidden',!isHost);$('saveSettingsBtn').disabled=!settingsDirty;
  $('settingsSummary').textContent=`현재 규칙: ${settings.draftSeconds}초 · 새로고침 ${settings.rerolls}회 · 낙 ${settings.nakRate??2}%${state.mode==='team'?' (팀 공용)':''}`;
- const allowed=isHost&&(state.mode==='solo'?state.players.length>=2:fullTeams>=2&&counts.every(n=>n!==1));$('startBtn').disabled=!allowed;$('startBtn').textContent=isHost?'⚔ 대결 시작하기':'👑 방장 시작 대기 중';$('startHelp').textContent=isHost?'최소 인원과 팀 구성이 맞으면 시작할 수 있어요.':'방장이 게임을 시작하면 자동으로 전장에 들어갑니다.';
+ const allowed=isHost&&(state.mode==='solo'?state.players.length>=2:fullTeams>=2&&counts.every(n=>n!==1));$('startBtn').disabled=!allowed;$('startBtn').textContent=isHost?'⚔ 대결 시작하기':'👑 방장 시작 대기 중';$('startHelp').textContent=isHost?'최소 인원과 팀 구성이 맞으면 시작할 수 있어요.':'방장이 시작하면 게임 화면으로 전환돼요.';
 }
 function renderRareHistory(){
  const history=state?.rareEventHistory||[];
@@ -126,21 +126,21 @@ function updateMovementPanel(){
  const preview=moveOption(),can=canMove()&&preview&&selectedRollId!==null;
  const item=state?.turn?.queue?.find(r=>r.id===selectedRollId);
  const from=preview?.source===null?'출발 대기':preview?.source||'?',to=preview?.done?'🏁 골인':preview?.node===null?'출발 대기':preview?.node||'?';
- $('movementPreview').innerHTML=can?`<strong>${zodiacForTeam(myTeam()).name} · 말 ${selectedPieceIndex+1}</strong> <span>${escapeHtml(from)} → ${escapeHtml(to)}</span><small>${escapeHtml(item?.name||'')} · ${preview.steps>0?'+':''}${preview.steps}칸${preview.group?.length>1?` · 업은 말 ${preview.group.length}개 함께 이동`:''}</small>`:'윷 결과를 고른 뒤 이동할 말을 선택해 주세요. 말판에 예상 도착 위치가 표시돼요.';
+ $('movementPreview').innerHTML=can?`<strong>${zodiacForTeam(myTeam()).name} · 말 ${selectedPieceIndex+1}</strong> <span>${escapeHtml(from)} → ${escapeHtml(to)}</span><small>${escapeHtml(item?.name||'')} · ${preview.steps>0?'+':''}${preview.steps}칸${preview.group?.length>1?` · 함께 이동하는 말 ${preview.group.length}개`:''}</small>`:'윷 결과와 말을 차례대로 고르세요. 말판에서 이동 경로와 도착 위치를 미리 볼 수 있어요.';
  $('confirmMoveBtn').disabled=!can||busy;
- $('confirmMoveBtn').textContent=can?`말 ${selectedPieceIndex+1} · ${to}로 이동 확정`:'말을 선택해 주세요';
+ $('confirmMoveBtn').textContent=can?`말 ${selectedPieceIndex+1} · ${to}까지 이동하기`:'말을 선택해 주세요';
  $('movementConsole').classList.toggle('ready',!!can);
 }
 function selectPiece(index){
  if(!canMove()||selectedRollId===null||!state?.moveOptions?.[selectedRollId]?.[index])return;
  selectedPieceIndex=index;renderGame();
 }
-function renderGame(){renderRareHistory();const active=currentPlayer(),team=active?teamOfPlayer(active.id):null;const itMyTurn=isMine(),mine=myTeam();$('roundText').textContent=`ROUND ${String(state.round).padStart(2,'0')}`;$('turnText').textContent=active?`${active.name}님의 차례`:'증강 선택 시간';$('phaseText').textContent=state.status==='draft'?'✧ 진영별 증강 선택 중':state.status==='finished'?'🏆 대결 종료':itMyTurn?'● 내 차례':`● ${escapeHtml(active?.name||'')}님 차례를 기다리는 중`;
- $('scoreboard').innerHTML=state.teams.map(t=>{const members=state.players.filter(p=>p.teamId===t.id).map(p=>p.name).join(' · ');return `<div class="score-card ${t.eliminated?'is-eliminated':''} ${state.turn?.teamId===t.id&&state.status==='playing'?'acting':''}" style="--team-color:${t.color}"><div class="top"><span class="name">${zodiacAvatar(zodiacForTeam(t),'score-animal')} ${escapeHtml(t.name)}${state.mode==='team'?'팀':''}</span><span class="finish">${t.finished} / 4 🏁</span></div><div class="members">${escapeHtml(members)}</div><div class="progress"><span style="width:${t.finished*25}%"></span></div><div class="mini-mods">${t.augments.map(id=>`<span title="${escapeHtml(augmentMap[id]?.name||id)}">${augmentImage(augmentMap[id],'mini-augment-image')}</span>`).join('')||'<span class="muted" style="font-size:10px">증강 선택 전</span>'}</div><button class="score-inspect" type="button" data-inspect-team="${escapeHtml(t.id)}">증강 상세 보기 ↗</button></div>`}).join('');
- $('activeName').textContent=active?active.name:'증강 선택 중';$('activeName').style.color=team?.color||'#ffe1b1';$('actionHint').textContent=state.status==='draft'?'각 진영이 증강을 선택하고 있어요.':state.status==='finished'?'대결이 끝났어요.':itMyTurn?state.turn?.queue?.length?'결과 선택 → 아래 말을 클릭하세요.':'윷을 던져 전장을 움직이세요.':'상대가 윷을 던지고 있어요. 잠시 관전!';
+function renderGame(){renderRareHistory();const active=currentPlayer(),team=active?teamOfPlayer(active.id):null;const itMyTurn=isMine(),mine=myTeam();$('roundText').textContent=`ROUND ${String(state.round).padStart(2,'0')}`;$('turnText').textContent=active?`${active.name}님의 차례`:'증강 선택 시간';$('phaseText').textContent=state.status==='draft'?'✧ 진영별 증강 선택 중':state.status==='stopped'?'⛔ 대결 중단':state.status==='finished'?'🏆 대결 종료':itMyTurn?'● 내 차례':`● ${escapeHtml(active?.name||'')}님 차례를 기다리는 중`;
+ $('scoreboard').innerHTML=state.teams.map(t=>{const members=state.players.filter(p=>p.teamId===t.id).map(p=>p.name+(p.left?' (퇴장)':'')).join(' · ');return `<div class="score-card ${t.eliminated?'is-eliminated':''} ${state.turn?.teamId===t.id&&state.status==='playing'?'acting':''}" style="--team-color:${t.color}"><div class="top"><span class="name">${zodiacAvatar(zodiacForTeam(t),'score-animal')} ${escapeHtml(t.name)}${state.mode==='team'?'팀':''}</span><span class="finish">${t.finished} / 4 🏁</span></div><div class="members">${escapeHtml(members)}</div><div class="progress"><span style="width:${t.finished*25}%"></span></div><div class="mini-mods">${t.augments.map(id=>`<span title="${escapeHtml(augmentMap[id]?.name||id)}">${augmentImage(augmentMap[id],'mini-augment-image')}</span>`).join('')||'<span class="muted" style="font-size:10px">증강 선택 전</span>'}</div><button class="score-inspect" type="button" data-inspect-team="${escapeHtml(t.id)}">증강 상세 보기 ↗</button></div>`}).join('');
+ $('activeName').textContent=active?active.name:'증강 선택 중';$('activeName').style.color=team?.color||'#ffe1b1';$('actionHint').textContent=state.status==='stopped'?'방장이 대결을 중단했어요.':state.status==='draft'?'각 진영이 증강을 선택하고 있어요.':state.status==='finished'?'대결이 끝났어요.':itMyTurn?state.turn?.queue?.length?'윷 결과를 고른 뒤 이동할 말을 선택하세요.':'윷을 던져 이동할 칸 수를 정하세요.':'다른 참가자의 차례예요. 잠시 관전해 주세요.';
  $('skipBtn').classList.toggle('hidden',!(state.status==='playing'&&myPlayer()?.isHost&&active&&!active.online));$('rollBtn').disabled=!itMyTurn||(state.turn?.throwsRemaining??0)<=0||rolling;$('rollBtn').textContent=itMyTurn?`🎲 윷 던지기 · ${state.turn?.throwsRemaining??0}회 남음`:'다른 플레이어의 차례';$('throwsLeft').textContent=`${state.turn?.throwsRemaining??0}회 남음`;
  const faces=state.turn?.lastFace||[false,true,false,true];$('sticks').innerHTML=faces.map(v=>`<div class="stick ${v?'flat':''}"></div>`).join('');$('sticks').classList.toggle('rolling',rolling);
- $('lastResult').innerHTML=state.turn?.lastResult?`마지막 결과 <strong>${escapeHtml(state.turn.lastResult)}${state.turn.lastResult==='낙'?' · 0칸':''}</strong>`:state.lastRoll?.name==='낙'?'직전 던지기 <strong>낙 · 0칸</strong>':'윷을 던지면 결과가 나타납니다.';
+ $('lastResult').innerHTML=state.turn?.lastResult?`마지막 결과 <strong>${escapeHtml(state.turn.lastResult)}${state.turn.lastResult==='낙'?' · 0칸':''}</strong>`:state.lastRoll?.name==='낙'?'직전 던지기 <strong>낙 · 0칸</strong>':'윷을 던지면 결과가 표시돼요.';
  const rolls=state.turn?.queue||[];if(!rolls.some(r=>r.id===selectedRollId))selectedRollId=rolls[0]?.id??null;
  $('rollQueue').innerHTML=rolls.length?rolls.map(r=>`<button class="result-chip ${selectedRollId===r.id?'active':''}" data-roll="${r.id}" ${!canMove()?'disabled':''}>${escapeHtml(r.name)} <small>${r.steps>0?'+':''}${r.steps}</small></button>`).join(''):'<span class="placeholder">아직 이동할 윷 결과가 없어요.</span>';
  const pieces=mine?.pieces||[];
@@ -166,8 +166,8 @@ function renderAugmentInspector(){
  if(!teams.some(t=>t.id===inspectedTeamId))inspectedTeamId=mine?.id||teams[0].id;
  $('augmentTeamTabs').innerHTML=teams.map(t=>`<button type="button" class="augment-team-tab ${t.id===inspectedTeamId?'active':''}" data-inspect-team="${escapeHtml(t.id)}" aria-pressed="${t.id===inspectedTeamId}" style="--team-color:${t.color}"><i></i>${escapeHtml(t.name)}${t.eliminated?' ☠':''}${t.id===mine?.id?' · 나':''} <span>${t.augments.length}</span></button>`).join('');
  const target=teams.find(t=>t.id===inspectedTeamId)||teams[0];
- const selected=target.augments.map(id=>{const a=augmentMap[id],revealed=(target.secretHistory||[]).find(e=>e.augmentId===id);return `<article class="intel-card rarity-${a?.tier||'silver'}"><span class="intel-icon" aria-hidden="true">${a?augmentImage(a,'intel-augment-image'):'🎭'}</span><div class="intel-body"><div class="intel-meta"><span>${TIERS[a?.tier]||'실버'} 증강 ${(target.sealedAugments||[]).some(x=>x.id===id)?'🔒 봉인 중':''}</span></div><h4>${escapeHtml(a?.name|| (id==='hidden'?'가면극으로 봉인됨':id))}</h4><p>${escapeHtml(revealed?.detail||a?.desc||'현재 공개되지 않은 증강입니다.')}</p></div></article>`;}).join('')+(target.copiedAugments||[]).map(x=>`<article class="intel-card rarity-prismatic"><span class="intel-icon">🧬</span><div class="intel-body"><div class="intel-meta">임시 복사 · ${x.expiresRound}R까지</div><h4>${escapeHtml(augmentMap[x.id]?.name||x.id)}</h4><p>${escapeHtml(augmentMap[x.id]?.desc||'')}</p></div></article>`).join('');
- $('augmentInspector').innerHTML=`<div class="inspector-head"><span class="inspector-team-dot" style="background:${target.color}"></span><strong>${escapeHtml(target.name)} ${target.id===mine?.id?'<small>내 진영</small>':'<small>상대 진영</small>'}</strong><span>${target.augments.length}개 보유</span></div>${selected||'<div class="inspector-empty">아직 선택한 증강이 없어요.<br><small>드래프트가 끝나면 이곳에 공개됩니다.</small></div>'}`;
+ const selected=target.augments.map(id=>{const a=augmentMap[id],revealed=(target.secretHistory||[]).find(e=>e.augmentId===id);return `<article class="intel-card rarity-${a?.tier||'silver'}"><span class="intel-icon" aria-hidden="true">${a?augmentImage(a,'intel-augment-image'):'🎭'}</span><div class="intel-body"><div class="intel-meta"><span>${TIERS[a?.tier]||'실버'} 증강 ${(target.sealedAugments||[]).some(x=>x.id===id)?'🔒 봉인 중':''}</span></div><h4>${escapeHtml(a?.name|| (id==='hidden'?'가면극으로 가려짐':id))}</h4><p>${escapeHtml(revealed?.detail||a?.desc||'현재 공개되지 않은 증강입니다.')}</p></div></article>`;}).join('')+(target.copiedAugments||[]).map(x=>`<article class="intel-card rarity-prismatic"><span class="intel-icon">🧬</span><div class="intel-body"><div class="intel-meta">임시 복사 · ${x.expiresRound}R까지</div><h4>${escapeHtml(augmentMap[x.id]?.name||x.id)}</h4><p>${escapeHtml(augmentMap[x.id]?.desc||'')}</p></div></article>`).join('');
+ $('augmentInspector').innerHTML=`<div class="inspector-head"><span class="inspector-team-dot" style="background:${target.color}"></span><strong>${escapeHtml(target.name)} ${target.id===mine?.id?'<small>내 진영</small>':'<small>상대 진영</small>'}</strong><span>${target.augments.length}개 보유</span></div>${selected||'<div class="inspector-empty">아직 획득한 증강이 없어요.<br><small>증강 선택이 끝나면 이곳에 표시돼요.</small></div>'}`;
 }
 
 const ACTIVE_POWERS=['n06','n07','n11','n14','n15','n16','n17','n18','n19'];
@@ -181,8 +181,8 @@ function renderTactics(){
  const cards=[];
  const owned=new Set([...(mine?.augments||[]),...(mine?.copiedAugments||[]).map(x=>x.id)]);
  const pending=(state.pendingDilemmas||[]).filter(d=>d.targetTeamId===mine?.id);
- for(const d of pending)cards.push(`<div class="tactical-card"><h4>⚖️ 양자택일 · 20초 안에 결정!</h4><p>상대의 선택 강요를 받았어요. 골라 주세요. 지나면 추가 던지기가 자동 취소됩니다.</p><div class="tactical-controls"><button type="button" class="power-fire" data-dilemma="${escapeHtml(d.id)}" data-choice="back">말 2칸 후퇴</button><button type="button" class="power-fire" data-dilemma="${escapeHtml(d.id)}" data-choice="bonus">다음 차례 추가 던지기 포기</button></div></div>`);
- if(!turnOwner&&cards.length===0){el.innerHTML='<div class="tactical-empty">내 차례가 되면 사용 가능한 전술 능력이 표시돼요.</div>';return;}
+ for(const d of pending)cards.push(`<div class="tactical-card"><h4>⚖️ 양자택일 · 20초 안에 결정!</h4><p>상대가 양자택일을 걸었어요. 20초 안에 불이익을 고르세요. 시간이 지나면 다음 차례의 추가 던지기가 취소돼요.</p><div class="tactical-controls"><button type="button" class="power-fire" data-dilemma="${escapeHtml(d.id)}" data-choice="back">말 2칸 후퇴</button><button type="button" class="power-fire" data-dilemma="${escapeHtml(d.id)}" data-choice="bonus">다음 차례 추가 던지기 포기</button></div></div>`);
+ if(!turnOwner&&cards.length===0){el.innerHTML='<div class="tactical-empty">내 차례에 사용할 수 있는 전술이 여기에 표시돼요.</div>';return;}
  for(const id of ACTIVE_POWERS){if(!owned.has(id))continue;
   const a=augmentMap[id],uses=mine?.charges?.[id]||0,limit=POWER_LIMITS[id],disabled=limit&&uses>=limit;
   if(id==='n06'&&state.round%3!==0)continue;
@@ -207,7 +207,7 @@ function renderTactics(){
   const x=limit?`<span class="tactic-pill">남은 ${Math.max(0,limit-uses)}회</span>`:`<span class="tactic-pill">전술 효과</span>`;
   cards.push(`<article class="tactical-card" data-power-card="${id}"><h4>${escapeHtml(a?.emoji||'✧')} ${escapeHtml(a?.name||id)}${x}</h4><p>${escapeHtml(a?.desc||'')}</p><div class="tactical-controls">${fields}<button type="button" class="power-fire" data-power="${id}" ${!turnOwner||disabled||noOptions?'disabled':''}>${disabled?'사용 완료':'✧ 전술 발동'}</button></div></article>`);
  }
- el.innerHTML=cards.join('')||'<div class="tactical-empty">아직 수동 발동 전술이 없어요. 이동·보호·시너지 증강은 조건에 따라 자동으로 발동해요.</div>';
+ el.innerHTML=cards.join('')||'<div class="tactical-empty">직접 사용할 수 있는 전술이 없어요. 이동·방어·시너지 증강은 조건을 만족하면 자동으로 발동해요.</div>';
 }
 function renderBoard(){let svg=`<defs><radialGradient id="board-glow"><stop offset="0" stop-color="#b69ad4" stop-opacity=".12"/><stop offset="1" stop-color="#b69ad4" stop-opacity="0"/></radialGradient></defs><circle cx="290" cy="290" r="245" fill="url(#board-glow)"/><path class="path" d="M520 520 L520 60 L60 60 L60 520 Z"/><path class="path diag" d="M520 60 L60 520 M60 60 L520 520"/><circle cx="290" cy="290" r="51" fill="none" stroke="#e9caa3" stroke-opacity=".25" stroke-dasharray="5 8"/><text x="290" y="18" fill="#eac597" font-size="10" text-anchor="middle" letter-spacing="4" font-weight="900">✦ YUT BATTLEFIELD ✦</text>`;
  const terr=state.territory||{};for(const [id,pt] of Object.entries(NODES)){const corner=['P5','P10','P15','P20'].includes(id),center=id==='X',isStart=id==='P20';const rad=center?30:corner?24:17;
@@ -272,21 +272,21 @@ function renderDraft(){
  const d=state.draft,picked=d?.selectedTeams?.length||0,total=d?.totalTeams||0,mine=myTeam();
  $('draftOverline').textContent=`${state.round}라운드 · 증강 드래프트`;
  $('draftHeadline').textContent=d.mineEliminated?'탈락했습니다 · 남은 경기를 관전하세요':d.minePicked?'다른 진영의 선택을 기다리고 있어요':'운명을 바꿀 증강을 선택하세요!';
- $('draftDescription').textContent=d.mineEliminated?'이번 진영은 탈락해 더 이상 증강을 선택하지 않습니다.':d.minePicked?'우리 진영의 선택이 완료됐어요.':`세 가지 증강 중 하나를 선택합니다.${state.mode==='team'?' · 팀원 누구나 선택 가능':''}`;
+ $('draftDescription').textContent=d.mineEliminated?'우리 진영은 탈락해 더 이상 증강을 선택할 수 없어요.':d.minePicked?'우리 진영이 증강을 선택했어요.':`증강 카드 3장 중 하나를 고르세요.${state.mode==='team'?' 팀원 누구나 선택할 수 있어요.':''}`;
  $('draftProgress').textContent=`${picked} / ${total}개 진영 선택 완료`;
  $('rerollBtn').classList.toggle('hidden',!!d.minePicked);
  $('confirmAugmentBtn').classList.toggle('hidden',!!d.minePicked);
  $('rerollCount').textContent=`${d.rerollsLeft??0}회 남음`;
  const offers=d.offers||[],key=`${state.round}:${offers.join('|')}:${d.minePicked}`;
  if(lastDraftKey!==key){lastDraftKey=key;chosenAugmentId=d.minePicked?null:offers[Math.min(1,offers.length-1)]||null;}
- $('draftCards').innerHTML=d.minePicked?`<div class="draft-wait">${d.mineEliminated?'☠️ 우리 진영은 탈락했습니다.':'✓ 우리 진영은 증강을 선택했어요.'}<br><small>다른 플레이어의 선택을 기다리는 중…</small></div>`:offers.map(id=>{
-  const a=augmentMap[id];return `<button type="button" class="draft-option rarity-${a?.tier||'silver'} ${id===chosenAugmentId?'selected':''}" data-augment="${escapeHtml(id)}" aria-pressed="${id===chosenAugmentId}"><span class="rarity">${a?.tier==='secret'?'☠':'✦'} ${TIERS[a?.tier]||'실버'}</span><span class="big-emoji" aria-hidden="true">${augmentArt(a)}</span><h3>${escapeHtml(a?.name|| (id==='hidden'?'가면극으로 봉인됨':id))}</h3><span class="card-divider">❖</span><p>${escapeHtml(a?.desc||'')}</p><span class="pick">${id===chosenAugmentId?'✓ 선택한 카드':'카드를 눌러 선택'}</span></button>`;
+ $('draftCards').innerHTML=d.minePicked?`<div class="draft-wait">${d.mineEliminated?'☠️ 우리 진영은 탈락했어요.':'✓ 우리 진영은 증강을 선택했어요.'}<br><small>다른 플레이어의 선택을 기다리는 중…</small></div>`:offers.map(id=>{
+  const a=augmentMap[id];return `<button type="button" class="draft-option rarity-${a?.tier||'silver'} ${id===chosenAugmentId?'selected':''}" data-augment="${escapeHtml(id)}" aria-pressed="${id===chosenAugmentId}"><span class="rarity">${a?.tier==='secret'?'☠':'✦'} ${TIERS[a?.tier]||'실버'}</span><span class="big-emoji" aria-hidden="true">${augmentArt(a)}</span><h3>${escapeHtml(a?.name|| (id==='hidden'?'가면극으로 가려짐':id))}</h3><span class="card-divider">❖</span><p>${escapeHtml(a?.desc||'')}</p><span class="pick">${id===chosenAugmentId?'✓ 선택한 카드':'카드를 눌러 선택'}</span></button>`;
  }).join('');
- $('confirmAugmentBtn').textContent=augmentMap[chosenAugmentId]?.tier==='secret'?'⚠ 위험한 ??? 선택 확정':'✓ 이 증강 선택하기';
+ $('confirmAugmentBtn').textContent=augmentMap[chosenAugmentId]?.tier==='secret'?'⚠ 비밀 증강 선택 확정':'✓ 이 증강 선택하기';
  $('draftPips').textContent=d.minePicked?'◆':offers.map(id=>id===chosenAugmentId?'◆':'◇').join(' ');
  updateDraftClock();
 }
-function renderWin(){const won=state.status==='finished';$('winOverlay').classList.toggle('hidden',!won);if(!won)return;const winner=state.teams.find(t=>t.id===state.winner);$('winTitle').textContent=`${winner?.name||'진영'}${state.mode==='team'?'팀':''} 승리!`;$('winDescription').textContent=winner?.pieces?.every(pc=>pc.node==='done'||pc.node==='dead')?`남아 있는 말을 모두 골인했습니다! 최종 ${state.round}라운드 · 잡은 말 ${winner?.captures||0}개`:`비밀 증강의 승부가 결정되었습니다. ${state.round}라운드 · 마지막 생존 진영 우승!`;}
+function renderWin(){const won=state.status==='finished';$('winOverlay').classList.toggle('hidden',!won);if(!won)return;const winner=state.teams.find(t=>t.id===state.winner);$('winTitle').textContent=`${winner?.name||'진영'}${state.mode==='team'?'팀':''} 승리!`;$('winRestartBtn').classList.toggle('hidden',!myPlayer()?.isHost);$('winDescription').textContent=winner?.pieces?.every(pc=>pc.node==='done'||pc.node==='dead')?`남아 있는 말을 모두 골인했습니다! 최종 ${state.round}라운드 · 잡은 말 ${winner?.captures||0}개`:`마지막까지 남은 진영이 승리했어요! ${state.round}라운드 종료`;}
 let guideReturnFocus=null;
 function openAugmentGuide(){
  guideReturnFocus=document.activeElement;
@@ -303,9 +303,67 @@ function closeAugmentGuide(focusEntry=false){
 }
 function showCatalog(){$('catalogOverlay').classList.remove('hidden');renderCatalog();} 
 function renderCatalog(){$('catalogCards').innerHTML=augments.filter(a=>catalogTier==='all'||a.tier===catalogTier).map(a=>`<div class="catalog-card rarity-${a.tier}"><div class="top"><span>${augmentImage(a,'catalog-augment-image',a.tier==='secret')}</span><small>${TIERS[a.tier]}</small></div><h3>${escapeHtml(a.name)}</h3><p>${escapeHtml(a.desc)}</p></div>`).join('');document.querySelectorAll('[data-tier]').forEach(b=>b.classList.toggle('active',b.dataset.tier===catalogTier));}
-function wire(){document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{mode=btn.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===btn));}));$('createBtn').addEventListener('click',()=>enter('create'));$('joinBtn').addEventListener('click',()=>enter('join'));$('roomCode').addEventListener('input',e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''));
- $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(state.code);toast('방 코드 '+state.code+' 복사 완료!');}catch(e){toast('방 코드는 '+state.code+' 입니다. 친구에게 알려 주세요.');}});
- $('leaveBtn').addEventListener('click',async()=>{if(state?.status==='lobby'&&confirm('이 대기실에서 나갈까요?')){const ok=await action('leave');if(ok){clearSession();history.replaceState(null,'',location.pathname);toast('대기실에서 나왔어요.');}}});
+function loadUiSettings(){
+ const s=PlayFX.getSettings();
+ $('prefSfx').checked=s.sound;$('prefBgm').checked=s.bgm;
+ $('prefSfxVolume').value=String(s.sfxVolume);$('prefBgmVolume').value=String(s.bgmVolume);
+ $('prefSfxValue').textContent=`${s.sfxVolume}%`;$('prefBgmValue').textContent=`${s.bgmVolume}%`;
+ $('prefReducedMotion').checked=s.reducedMotion;
+ $('prefShowPath').checked=localStorage.getItem('yut-hide-path')!=='on';
+ $('prefBigText').checked=localStorage.getItem('yut-big-text')==='on';
+ document.documentElement.classList.toggle('yut-hide-path',!$('prefShowPath').checked);
+ document.documentElement.classList.toggle('yut-big-text',$('prefBigText').checked);
+}
+function renderMatchSettings(){
+ const inRoom=!!state&&!!session;
+ $('matchSettingsGroup').classList.toggle('hidden',!inRoom);
+ if(!inRoom)return;
+ const host=!!myPlayer()?.isHost;
+ $('settingsMatchSummary').textContent=`${state.code} · ${state.status==='lobby'?'대기실':state.status==='stopped'?'중단된 대결':state.status==='finished'?'종료된 대결':`${state.round}라운드 진행 중`} · ${host?'내가 방장':'참가자'}`;
+ $('settingsLeaveGameBtn').innerHTML=state.status==='lobby'?'↗ 대기실 나가기 <small>방에서 퇴장합니다</small>':'↗ 게임 나가기 <small>개인전은 기권 처리 · 팀전은 남은 팀원이 계속 진행</small>';
+ $('settingsStopGameBtn').classList.toggle('hidden',!host||!['playing','draft'].includes(state.status));
+ $('settingsResetGameBtn').classList.toggle('hidden',!host||state.status==='lobby');
+}
+function openSettings(){loadUiSettings();renderMatchSettings();$('settingsOverlay').classList.remove('hidden');$('closeSettingsBtn').focus();}
+function closeSettings(){$('settingsOverlay').classList.add('hidden');}
+function renderStopOverlay(){
+ const stopped=state?.status==='stopped';
+ $('stoppedOverlay').classList.toggle('hidden',!stopped);
+ if(!stopped)return;
+ const detail=state.stopInfo||{};
+ $('stoppedText').textContent=`${detail.by||'방장'} · ${detail.reason||'대결이 중단됐어요.'}`;
+ $('stoppedRestartBtn').classList.toggle('hidden',!myPlayer()?.isHost);
+}
+async function leaveCurrentRoom(){
+ if(!state||!session)return;
+ const isLobby=state.status==='lobby';
+ const msg=isLobby?'이 대기실에서 나갈까요?':state.mode==='team'?'게임에서 나갈까요? 팀원이 남아 있다면 말과 증강을 계속 사용하고, 마지막 팀원이 나가면 기권 처리돼요.':'게임에서 나갈까요? 개인전에서는 기권 처리되며 이 방의 경기에 다시 참가할 수 없어요.';
+ if(!confirm(msg))return;
+ const ok=await action(isLobby?'leave':'leaveGame');
+ if(ok){clearSession();history.replaceState(null,'',location.pathname);toast('방에서 나갔어요.');}
+}
+async function stopCurrentGame(){if(!myPlayer()?.isHost||!['playing','draft'].includes(state?.status))return;if(!confirm('대결을 중단할까요? 모든 참가자에게 종료 화면이 나타납니다. 방 코드는 유지돼요.'))return;const ok=await action('stopGame');if(ok)closeSettings();}
+async function resetCurrentGame(){if(!myPlayer()?.isHost||state?.status==='lobby')return;if(!confirm('같은 방에서 새 경기를 준비할까요? 현재 말의 위치와 모든 증강·게임 기록이 초기화됩니다.'))return;const ok=await action('resetGame');if(ok){closeSettings();$('stoppedOverlay').classList.add('hidden');$('winOverlay').classList.add('hidden');selectedPieceIndex=null;selectedRollId=null;toast('방 코드를 유지한 채 대기실로 돌아왔어요.');}}
+function wire(){
+ for(const id of ['openSettingsBtn','settingsFloatingBtn'])$(id).addEventListener('click',openSettings);
+ for(const id of ['closeSettingsBtn','settingsDoneBtn'])$(id).addEventListener('click',closeSettings);
+ $('settingsOverlay').addEventListener('click',e=>{if(e.target===$('settingsOverlay'))closeSettings();});
+ $('settingsLeaveGameBtn').addEventListener('click',leaveCurrentRoom);
+ $('settingsStopGameBtn').addEventListener('click',stopCurrentGame);
+ for(const id of ['settingsResetGameBtn','stoppedRestartBtn','winRestartBtn'])$(id).addEventListener('click',resetCurrentGame);
+ $('stoppedLeaveBtn').addEventListener('click',leaveCurrentRoom);
+ $('prefSfx').addEventListener('change',e=>PlayFX.setSfx(e.target.checked));
+ $('prefBgm').addEventListener('change',e=>PlayFX.setBgm(e.target.checked));
+ $('prefSfxVolume').addEventListener('input',e=>{PlayFX.setSfxVolume(e.target.value);$('prefSfxValue').textContent=e.target.value+'%';});
+ $('prefBgmVolume').addEventListener('input',e=>{PlayFX.setBgmVolume(e.target.value);$('prefBgmValue').textContent=e.target.value+'%';});
+ $('prefReducedMotion').addEventListener('change',e=>PlayFX.setReducedMotion(e.target.checked));
+ $('prefShowPath').addEventListener('change',e=>{localStorage.setItem('yut-hide-path',e.target.checked?'off':'on');document.documentElement.classList.toggle('yut-hide-path',!e.target.checked);});
+ $('prefBigText').addEventListener('change',e=>{localStorage.setItem('yut-big-text',e.target.checked?'on':'off');document.documentElement.classList.toggle('yut-big-text',e.target.checked);});
+ document.addEventListener('yut-prefs-changed',loadUiSettings);
+ loadUiSettings();
+ document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{mode=btn.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===btn));}));$('createBtn').addEventListener('click',()=>enter('create'));$('joinBtn').addEventListener('click',()=>enter('join'));$('roomCode').addEventListener('input',e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''));
+ $('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(state.code);toast('방 코드 '+state.code+'가 복사됐어요!');}catch(e){toast('방 코드는 '+state.code+'예요. 친구에게 알려 주세요.');}});
+ $('leaveBtn').addEventListener('click',leaveCurrentRoom);
  $('rerollBtn').addEventListener('click',()=>{if(state?.status==='draft'&&!state.draft.minePicked&&draftRemainingMs()>0)action('reroll');});
  $('confirmAugmentBtn').addEventListener('click',()=>{if(state?.status==='draft'&&!state.draft.minePicked&&chosenAugmentId&&draftRemainingMs()>0){const secret=augmentMap[chosenAugmentId]?.tier==='secret';if(secret&&!confirm('⚠ ??? 비밀 증강은 큰 손해나 즉시 탈락 위험이 있습니다. 선택하면 되돌릴 수 없어요. 그래도 선택할까요?'))return;action('augment',{id:chosenAugmentId});}});
  for(const id of ['settingSeconds','settingRerolls','settingNakRate'])$(id).addEventListener('change',()=>{settingsDirty=true;$('saveSettingsBtn').disabled=false;});
@@ -339,7 +397,7 @@ function wire(){document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEve
  $('catalogBtn').addEventListener('click',showCatalog);$('openCatalogFromGame').addEventListener('click',showCatalog);$('winCatalogBtn').addEventListener('click',showCatalog);$('closeCatalog').addEventListener('click',()=>{$('catalogOverlay').classList.add('hidden');});$('catalogOverlay').addEventListener('click',e=>{if(e.target===$('catalogOverlay'))$('catalogOverlay').classList.add('hidden');});
  $('catalogOverlay').querySelector('.catalog-filters').addEventListener('click',e=>{const b=e.target.closest('[data-tier]');if(b){catalogTier=b.dataset.tier;renderCatalog();}});
  $('rulesBtn').addEventListener('click',()=>{$('rulesOverlay').classList.remove('hidden');});$('closeRules').addEventListener('click',()=>{$('rulesOverlay').classList.add('hidden');});$('rulesOverlay').addEventListener('click',e=>{if(e.target===$('rulesOverlay'))$('rulesOverlay').classList.add('hidden');});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('secretRevealOverlay').classList.contains('hidden')){$('secretRevealOverlay').classList.add('hidden');return;}if(!$('rareEventOverlay').classList.contains('hidden')){$('rareEventOverlay').classList.add('hidden');return;}if(!$('augmentGuideOverlay').classList.contains('hidden')){closeAugmentGuide();return;}$('catalogOverlay').classList.add('hidden');$('rulesOverlay').classList.add('hidden');}if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,input')&&isMine()&&(state.turn?.throwsRemaining||0)>0){e.preventDefault();$('rollBtn').click();}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('settingsOverlay').classList.contains('hidden')){closeSettings();return;}if(!$('secretRevealOverlay').classList.contains('hidden')){$('secretRevealOverlay').classList.add('hidden');return;}if(!$('rareEventOverlay').classList.contains('hidden')){$('rareEventOverlay').classList.add('hidden');return;}if(!$('augmentGuideOverlay').classList.contains('hidden')){closeAugmentGuide();return;}$('catalogOverlay').classList.add('hidden');$('rulesOverlay').classList.add('hidden');}if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,input,select,textarea')&&$('settingsOverlay').classList.contains('hidden')&&isMine()&&(state.turn?.throwsRemaining||0)>0){e.preventDefault();$('rollBtn').click();}});
 }
 async function boot(){wire();PlayFX.init();document.querySelector('.board-surface')?.appendChild($('throwArena'));try{const data=await api('/api/augments');augments=data.augments;augmentMap=Object.fromEntries(augments.map(a=>[a.id,a]));}catch(e){toast('증강 데이터를 불러오지 못했습니다.');}
  $('nickname').value=localStorage.getItem('yut-nickname')||'';const params=new URLSearchParams(location.search);if(params.get('room'))$('roomCode').value=params.get('room').toUpperCase();try{session=JSON.parse(sessionStorage.getItem('yut-session')||localStorage.getItem('yut-recent-session')||'null');}catch(_){session=null;}

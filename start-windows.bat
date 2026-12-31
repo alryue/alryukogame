@@ -2,10 +2,10 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 chcp 65001 >nul
-title Augment Yutnori v0.4.3 - Game Server
+title Augment Yutnori v0.4.5 - Game Server
 echo.
 echo ===============================================
-echo    AUGMENT YUTNORI v0.4.3 - WINDOWS STARTER
+echo    AUGMENT YUTNORI v0.4.5 - WINDOWS STARTER
 echo ===============================================
 echo.
 echo [1/3] Checking game files...

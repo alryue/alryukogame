@@ -20,18 +20,19 @@ function getRoom(code){const room=rooms.get(String(code||'').trim().toUpperCase(
 function syncDraftTimer(room){if(G.resolveDraftTimeout(room)){persist();broadcast(room);}}
 function newCode(){for(let i=0;i<50;i++){let code='';for(let j=0;j<6;j++)code+=ROOM_ALPHABET[crypto.randomInt(ROOM_ALPHABET.length)];if(!rooms.has(code))return code;}throw Error('방 코드 발급에 실패했어요.');}
 function sendState(res,room,player){res.write('event: state\n');res.write('data: '+JSON.stringify(G.publicState(room,player,onlineFor(room)))+'\n\n');}
-function broadcast(room){const map=connected.get(room.code);if(!map)return;for(const [id,set] of map){const player=room.players.find(p=>p.id===id);if(!player){for(const res of set)res.end();map.delete(id);continue;}for(const res of set){try{sendState(res,room,player);}catch(e){set.delete(res);}}}}
+function broadcast(room){const map=connected.get(room.code);if(!map)return;for(const [id,set] of map){const player=room.players.find(p=>p.id===id);if(!player||player.left){for(const res of set)res.end();map.delete(id);continue;}for(const res of set){try{sendState(res,room,player);}catch(e){set.delete(res);}}}}
 function subscribe(req,res,url){const room=getRoom(url.searchParams.get('room'));syncDraftTimer(room);const p=G.auth(room,url.searchParams.get('token'));res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});res.write(': connected\n\n');
  if(!connected.has(room.code))connected.set(room.code,new Map());const map=connected.get(room.code);if(!map.has(p.id))map.set(p.id,new Set());map.get(p.id).add(res);broadcast(room);
  const interval=setInterval(()=>{if(!res.writableEnded)res.write(': heartbeat\n\n');},18000);
  res.on('close',()=>{clearInterval(interval);map.get(p.id)?.delete(res);if(!map.get(p.id)?.size)map.delete(p.id);broadcast(room);});
 }
-function readJson(req){return new Promise((resolve,reject)=>{let text='';req.on('data',chunk=>{text+=chunk;if(text.length>12000){reject(Object.assign(new Error('요청 내용이 너무 길어요.'),{status:413}));req.destroy();}});req.on('end',()=>{try{resolve(JSON.parse(text||'{}'));}catch(e){reject(Object.assign(new Error('JSON 형식이 올바르지 않아요.'),{status:400}));}});req.on('error',reject);});}
+function readJson(req){return new Promise((resolve,reject)=>{let text='';req.on('data',chunk=>{text+=chunk;if(text.length>12000){reject(Object.assign(new Error('요청 데이터가 너무 커요.'),{status:413}));req.destroy();}});req.on('end',()=>{try{resolve(JSON.parse(text||'{}'));}catch(e){reject(Object.assign(new Error('JSON 형식이 올바르지 않아요.'),{status:400}));}});req.on('error',reject);});}
 function serveFile(res,filename,mime){const fp=path.join(__dirname,'public',filename);fs.readFile(fp,(err,buf)=>{if(err){send(res,404,{error:'파일을 찾지 못했습니다.'});return;}res.writeHead(200,{'Content-Type':mime,'Content-Length':buf.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",'Cache-Control':'no-cache'});res.end(buf);});}
 const server=http.createServer(async(req,res)=>{
  try{
  const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);const route=url.pathname;
  if(req.method==='GET'&&route==='/')return serveFile(res,'index.html','text/html; charset=utf-8');
+ if(req.method==='GET'&&route==='/settings-v044.css')return serveFile(res,'settings-v044.css','text/css; charset=utf-8');
  if(req.method==='GET'&&route==='/effects.js')return serveFile(res,'effects.js','application/javascript; charset=utf-8');
  if(req.method==='GET'&&route==='/pawns-v042.css')return serveFile(res,'pawns-v042.css','text/css; charset=utf-8');
  if(req.method==='GET'&&route==='/pawns-v043.css')return serveFile(res,'pawns-v043.css','text/css; charset=utf-8');
@@ -43,7 +44,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==='GET'&&route==='/app.js')return serveFile(res,'app.js','application/javascript; charset=utf-8');
  if(req.method==='GET'&&/^\/assets\/[a-z0-9-]+\.webp$/.test(route))return serveFile(res,route.slice(1),'image/webp');
  if(req.method==='GET'&&route==='/api/augments')return send(res,200,{augments:G.ALL_AUGMENTS});
- if(req.method==='GET'&&route==='/api/health')return send(res,200,{ok:true,rooms:rooms.size,version:'0.4.3'});
+ if(req.method==='GET'&&route==='/api/health')return send(res,200,{ok:true,rooms:rooms.size,version:'0.4.5'});
  if(req.method==='GET'&&route==='/api/state'){const room=getRoom(url.searchParams.get('room'));syncDraftTimer(room);const player=G.auth(room,url.searchParams.get('token'));return send(res,200,{state:G.publicState(room,player,onlineFor(room))});}
  if(req.method==='GET'&&route==='/api/events')return subscribe(req,res,url);
  if(req.method==='POST'&&route==='/api/create'){
@@ -52,7 +53,7 @@ const server=http.createServer(async(req,res)=>{
   const body=await readJson(req),room=getRoom(body.code);const existing=room.players.find(p=>p.token===body.token);const player=existing||G.addPlayer(room,body.name);persist();broadcast(room);return send(res,200,{code:room.code,token:player.token});}
  if(req.method==='POST'&&route==='/api/action'){
   const body=await readJson(req),room=getRoom(body.code),p=G.auth(room,body.token);syncDraftTimer(room);const info=body.payload||{};
-  switch(body.type){case 'team':G.chooseTeam(room,p,Number(info.index));break;case 'kick':G.kick(room,p,String(info.id));break;case 'leave':G.leaveLobby(room,p);if(!room.players.length)rooms.delete(room.code);break;case 'autoDraft':G.autoDraft(room,p,onlineFor(room));break;case 'skip':G.skipTurn(room,p,onlineFor(room));break;case 'settings':G.updateSettings(room,p,info);break;case 'start':G.begin(room,p);break;case 'reroll':G.rerollAugments(room,p);break;case 'augment':G.chooseAugment(room,p,String(info.id));break;case 'roll':G.roll(room,p);break;case 'move':G.move(room,p,Number(info.index),Number(info.rollId));break;case 'power':G.activatePower(room,p,String(info.id),info);break;case 'dilemma':G.resolveDilemma(room,p,String(info.id),String(info.choice));break;default:G.fail?.('알 수 없는 행동입니다.');throw Object.assign(new Error('알 수 없는 행동이에요.'),{status:400});}
+  switch(body.type){case 'team':G.chooseTeam(room,p,Number(info.index));break;case 'kick':G.kick(room,p,String(info.id));break;case 'leave':G.leaveLobby(room,p);if(!room.players.length)rooms.delete(room.code);break;case 'leaveGame':G.leaveGame(room,p);if(!room.players.some(x=>!x.left))rooms.delete(room.code);break;case 'stopGame':G.stopGame(room,p);break;case 'resetGame':G.resetGame(room,p);break;case 'autoDraft':G.autoDraft(room,p,onlineFor(room));break;case 'skip':G.skipTurn(room,p,onlineFor(room));break;case 'settings':G.updateSettings(room,p,info);break;case 'start':G.begin(room,p);break;case 'reroll':G.rerollAugments(room,p);break;case 'augment':G.chooseAugment(room,p,String(info.id));break;case 'roll':G.roll(room,p);break;case 'move':G.move(room,p,Number(info.index),Number(info.rollId));break;case 'power':G.activatePower(room,p,String(info.id),info);break;case 'dilemma':G.resolveDilemma(room,p,String(info.id),String(info.choice));break;default:G.fail?.('알 수 없는 행동입니다.');throw Object.assign(new Error('알 수 없는 행동이에요.'),{status:400});}
   persist();broadcast(room);return send(res,200,{ok:true});}
  if(req.method==='GET'&&route==='/favicon.ico')return res.writeHead(204).end();
  send(res,404,{error:'존재하지 않는 경로예요.'});
@@ -72,7 +73,7 @@ server.on('error',err=>{
 });
 server.on('listening',()=>{
  const port=server.address().port;
- console.log(`\n🎲 증강 윷놀이 v0.4.3 실행 성공!\n  내 컴퓨터: http://localhost:${port}\n  같은 Wi-Fi: http://PC-IP:${port}\n  종료: Ctrl+C\n`);
+ console.log(`\n🎲 증강 윷놀이 v0.4.5 실행 성공!\n  로컬 실행 주소: http://localhost:${port}\n  같은 네트워크 접속 주소: http://PC-IP:${port}\n  종료: Ctrl+C\n`);
  if(process.platform==='win32' && process.env.YUT_OPEN_BROWSER==='1'){
   try{
    const {spawn}=require('node:child_process');
@@ -84,6 +85,6 @@ server.on('listening',()=>{
 });
 server.listen(ACTIVE_PORT,HOST);
 // 서버가 자체적으로 종료 시간을 관리하므로, 모든 클라이언트가 접속을 끊어도 자동 선택이 진행됩니다.
-const draftTimer=setInterval(()=>{for(const room of rooms.values()){if(room.status==='draft')syncDraftTimer(room);else if(room.status==='playing'&&G.resolveDilemmas(room)){persist();broadcast(room);}}},250);
+const draftTimer=setInterval(()=>{for(const room of rooms.values()){if(room.status==='draft')syncDraftTimer(room);else if(room.status==='playing'){let changed=G.resolveDilemmas(room);if(G.handleDisconnectedTurn(room,onlineFor(room)))changed=true;if(changed){persist();broadcast(room);}}}},250);
 draftTimer.unref();
 process.on('SIGINT',()=>{persist();server.close(()=>process.exit(0));});

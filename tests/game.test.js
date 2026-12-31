@@ -9,8 +9,8 @@ test('증강 70개 분류가 정확하며 ID는 중복되지 않음',()=>{assert
 test('개인전 최대 10명, 11번째 입장 금지',()=>{const r=room('solo',10);assert.equal(r.players.length,10);assert.throws(()=>G.addPlayer(r,'열한번째'),/최대 10명/);G.begin(r,r.players[0]);assert.equal(r.teamOrder.length,10);assert.equal(r.draft.stage,1);});
 test('팀전은 2명씩 최대 5개 팀, 불완전 팀 시작 금지',()=>{const r=room('team',10);const counts=Array.from({length:5},(_,i)=>r.players.filter(p=>p.teamIndex===i).length);assert.deepEqual(counts,[2,2,2,2,2]);G.begin(r,r.players[0]);assert.equal(r.teamOrder.length,5);for(const t of Object.values(r.teams))assert.equal(t.members.length,2);});
 test('팀전 3명만 있으면 시작할 수 없음',()=>{const r=room('team',3);assert.throws(()=>G.begin(r,r.players[0]),/정확히 2명/);});
-test('팀 변경은 각 팀 정원 제한을 준수',()=>{const r=room('team',4);assert.throws(()=>G.chooseTeam(r,r.players[2],0),/꽉 찼어요/);G.chooseTeam(r,r.players[2],2);assert.equal(r.players[2].teamIndex,2);});
-test('방장만 시작할 수 있고 증강은 자신의 팀 것만 선택',()=>{const r=room();assert.throws(()=>G.begin(r,r.players[1]),/방장만/);G.begin(r,r.players[0]);assert.throws(()=>G.chooseAugment(r,r.players[0],'xxx'),/선택 가능한 카드/);chooseAll(r);assert.throws(()=>G.chooseAugment(r,r.players[0],'s01'),/현재 증강/);});
+test('팀 변경은 각 팀 정원 제한을 준수',()=>{const r=room('team',4);assert.throws(()=>G.chooseTeam(r,r.players[2],0),/가득 찼어요/);G.chooseTeam(r,r.players[2],2);assert.equal(r.players[2].teamIndex,2);});
+test('방장만 시작할 수 있고 증강은 자신의 팀 것만 선택',()=>{const r=room();assert.throws(()=>G.begin(r,r.players[1]),/방장만/);G.begin(r,r.players[0]);assert.throws(()=>G.chooseAugment(r,r.players[0],'xxx'),/제시된 카드/);chooseAll(r);assert.throws(()=>G.chooseAugment(r,r.players[0],'s01'),/현재 증강/);});
 test('무단 순서에 윷을 던지거나 말을 이동할 수 없음',()=>{const r=running();assert.throws(()=>G.roll(r,r.players[1]),/내 차례/);addRoll(r);assert.throws(()=>G.move(r,r.players[1],0,88),/내 차례/);G.move(r,r.players[0],0,88);assert.equal(r.turn.playerId,r.players[1].id);});
 test('정해진 결과로 말을 출발시킨 다음 완료 여부 판정',()=>{const r=running(),t=r.teams[r.players[0].teamId];t.augments=[];addRoll(r,'개',2);G.move(r,r.players[0],0,88);assert.equal(t.pieces[0].node,'P2');assert.equal(r.cursor,1);});
 test('윷/모는 추가 던지기, 프리즘 양자 윷은 첫 결과 윷 확정',()=>{const r=running(),t=r.teams[r.players[0].teamId];t.augments=['p01'];G.roll(r,r.players[0]);assert.equal(r.turn.lastResult,'윷');assert.equal(r.turn.queue[0].steps,4);assert.equal(r.turn.throwsRemaining,1);});
@@ -52,7 +52,7 @@ test('새로고침은 같은 등급을 유지하면서 서로 다른 카드 3장
  assert.equal(new Set([...first,...second,...r.draft.offers[id]]).size,9);
  assert.throws(()=>G.rerollAugments(r,p),/모두 사용/);
  G.chooseAugment(r,p,safeCard(r,id));
- assert.throws(()=>G.rerollAugments(r,p),/이미 증강/);
+ assert.throws(()=>G.rerollAugments(r,p),/증강 선택을 마친/);
 });
 
 test('팀전에서 증강 새로고침은 팀 공용, 선택은 서로 공유',()=>{
