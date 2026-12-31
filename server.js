@@ -44,7 +44,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==='GET'&&route==='/app.js')return serveFile(res,'app.js','application/javascript; charset=utf-8');
  if(req.method==='GET'&&/^\/assets\/[a-z0-9-]+\.webp$/.test(route))return serveFile(res,route.slice(1),'image/webp');
  if(req.method==='GET'&&route==='/api/augments')return send(res,200,{augments:G.ALL_AUGMENTS});
- if(req.method==='GET'&&route==='/api/health')return send(res,200,{ok:true,rooms:rooms.size,version:'0.4.5'});
+ if(req.method==='GET'&&route==='/api/health')return send(res,200,{ok:true,rooms:rooms.size,version:'0.4.6'});
  if(req.method==='GET'&&route==='/api/state'){const room=getRoom(url.searchParams.get('room'));syncDraftTimer(room);const player=G.auth(room,url.searchParams.get('token'));return send(res,200,{state:G.publicState(room,player,onlineFor(room))});}
  if(req.method==='GET'&&route==='/api/events')return subscribe(req,res,url);
  if(req.method==='POST'&&route==='/api/create'){
@@ -73,7 +73,7 @@ server.on('error',err=>{
 });
 server.on('listening',()=>{
  const port=server.address().port;
- console.log(`\n🎲 증강 윷놀이 v0.4.5 실행 성공!\n  로컬 실행 주소: http://localhost:${port}\n  같은 네트워크 접속 주소: http://PC-IP:${port}\n  종료: Ctrl+C\n`);
+ console.log(`\n🎲 증강 윷놀이 v0.4.6 실행 성공!\n  로컬 실행 주소: http://localhost:${port}\n  같은 네트워크 접속 주소: http://PC-IP:${port}\n  종료: Ctrl+C\n`);
  if(process.platform==='win32' && process.env.YUT_OPEN_BROWSER==='1'){
   try{
    const {spawn}=require('node:child_process');

@@ -15,7 +15,7 @@ test('a non-host cannot terminate or reset a match',()=>{
 });
 test('host resets same room to lobby, preserving code, tokens, settings',()=>{
  const r=playing('solo',3),host=r.players[0],code=r.code,token=host.token;
- const previousSettings={draftSeconds:60,rerolls:2,nakRate:3};r.settings=previousSettings;
+ const previousSettings={draftSeconds:60,rerolls:2,nakRate:3,chaosMode:'total'};r.settings=previousSettings;
  G.stopGame(r,host);G.resetGame(r,host);
  assert.equal(r.status,'lobby');assert.equal(r.code,code);assert.equal(host.token,token);assert.deepEqual(r.settings,previousSettings);
  assert.equal(r.round,1);assert.equal(r.players.length,3);assert.equal(r.turn,null);assert.deepEqual(r.teams,{});

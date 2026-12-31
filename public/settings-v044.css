@@ -39,3 +39,15 @@
 .yut-big-text .piece-v42 .pawn-desc b,.yut-big-text .score-card,.yut-big-text .action-panel,.yut-big-text .event-log{font-size:calc(1em + 2px)}
 .yut-hide-path #board .predicted-path,.yut-hide-path #board .predicted-target,.yut-hide-path #board .predicted-label,.yut-hide-path #board .prediction-win,.yut-hide-path #board .preview-path,.yut-hide-path #board .move-path,.yut-hide-path #board .path-preview,.yut-hide-path #board .zodiac-path-preview{display:none!important}
 @media(max-width:700px){.settings-shell{max-height:92vh}.settings-titlebar{padding:20px 18px 12px}.settings-titlebar h2{font-size:24px}.settings-groups{display:flex;flex-direction:column;padding:12px 14px 18px}.settings-group{padding:16px}.settings-footer{padding:12px 16px}.settings-floating{right:10px;bottom:11px;font-size:15px;padding:10px 12px}.settings-floating span{display:none}.settings-action{width:100%;margin:5px 0}}
+
+/* v0.4.6: 방장 혼돈 모드 설정 + 높은 이벤트 빈도에 맞춘 간결한 팝업 */
+.chaos-mode-detail{margin:8px 0 15px;padding:11px 12px;border:1px solid #bd926055;border-radius:9px;background:#e8ae5320;color:#e9cda8;font-size:12px;line-height:1.7;word-break:keep-all}
+#settingChaosMode{border-color:#d0a05b88}
+.rare-event-overlay.rapid-mode{inset:auto 12px 12px auto;width:min(400px,calc(100vw - 24px));padding:0;background:transparent;backdrop-filter:none;pointer-events:none;display:block}
+.rare-event-overlay.rapid-mode .rare-event-shell{width:100%;padding:15px 19px 13px;pointer-events:auto;border-radius:14px;background:linear-gradient(145deg,#51352c,#1e1a27);box-shadow:0 8px 38px #000a;animation:rarePop .24s ease both}
+.rare-event-overlay.rapid-mode .rare-event-shell h2{font-size:21px;margin:3px 0}
+.rare-event-overlay.rapid-mode .rare-event-symbol{font-size:27px;line-height:1.2}
+.rare-event-overlay.rapid-mode .rare-event-shell p{font-size:12px;line-height:1.5;margin:7px auto}
+.rare-event-overlay.rapid-mode .rare-event-dismiss{min-height:32px;font-size:12px;max-width:100%;margin-top:4px}
+.rare-event-overlay.rapid-mode .rare-event-chance{margin-bottom:6px}
+@media(max-width:600px){.rare-event-overlay.rapid-mode{bottom:10px;left:10px;right:10px;width:auto}.rare-event-overlay.rapid-mode .rare-event-shell{padding:12px 15px 10px}}

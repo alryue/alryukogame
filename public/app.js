@@ -67,6 +67,12 @@ function render(){if(!state)return;$('homeView').classList.add('hidden');$('room
  const peopleCount=state.players.filter(p=>!p.left).length;const game=state.status!=='lobby';$('roomHeadline').textContent=game?'게임 진행 중':'전장 대기실';$('roomHint').textContent=game?`${state.mode==='team'?'2인 팀전':'개인전'} · ${peopleCount}명 참가 · ${state.round}라운드`:'친구들에게 방 코드를 보내 함께 플레이하세요.';
  $('leaveBtn').classList.toggle('hidden',game);$('settingsFloatingBtn').classList.toggle('hidden',!game);$('lobbyView').classList.toggle('hidden',game);$('gameView').classList.toggle('hidden',!game);if(!game){renderLobby();$('draftOverlay').classList.add('hidden');$('winOverlay').classList.add('hidden');return;}
  renderGame();renderDraft();renderWin();renderStopOverlay();renderMatchSettings();}
+const CHAOS_INFO={
+ normal:{name:'일반',rare:'0.5%',secret:'20%',limit:1,start:2,description:'2라운드부터 윷 1회당 0.5% · 라운드당 최대 1회. 비밀 증강 20%.'},
+ chaos:{name:'혼돈',rare:'25%',secret:'40%',limit:3,start:1,description:'1라운드부터 윷 1회당 25% · 라운드당 최대 3회. 비밀 증강 40%.'},
+ total:{name:'완전 혼돈',rare:'75%',secret:'70%',limit:8,start:1,description:'🔥 1라운드부터 윷 1회당 75% · 라운드당 최대 8회! 비밀 증강 70%, 즉시 탈락 위험 주의.'}
+};
+function updateChaosDescription(){const key=$('settingChaosMode')?.value||'normal';$('chaosModeDetails').textContent=(CHAOS_INFO[key]||CHAOS_INFO.normal).description;}
 function renderLobby(){const mine=myPlayer();$('memberCount').textContent=`${state.players.length}/10`;$('modeBadge').textContent=state.mode==='team'?'⚔ 2인 팀전':'♟ 개인전';
  $('lobbyWaiting').classList.toggle('hidden',state.players.length>=10);
  $('lobbyWaitingTitle').textContent=state.mode==='team'?'각 팀에 두 명씩 모여 주세요':'함께할 참가자를 기다리는 중';
@@ -77,16 +83,17 @@ function renderLobby(){const mine=myPlayer();$('memberCount').textContent=`${sta
  if(state.mode==='team'){$('teamLobby').innerHTML=['홍련','청랑','황금','자운','비취'].map((name,i)=>{const colors=['#ff667e','#56b5ff','#f7bd5d','#b38afa','#59d7a9'];const people=state.players.filter(p=>p.teamIndex===i);const selected=mine?.teamIndex===i;return `<div class="team-slot ${selected?'mine':''}" style="--team-color:${colors[i]}"><h4>${zodiacAvatar(ZODIAC_ANIMALS[ZODIAC_TEAM_ORDER[i]],'team-animal')}${i+1}팀 · ${name} <small>${people.length}/2</small></h4><div class="slot-person">${people[0]?escapeHtml(people[0].name):'<span class="slot-empty">빈자리</span>'}</div><div class="slot-person">${people[1]?escapeHtml(people[1].name):'<span class="slot-empty">빈자리</span>'}</div><button class="join-team" data-team="${i}" ${people.length>=2&&!selected?'disabled':''}>${selected?'✓ 내 팀':people.length>=2?'정원 마감':'이 팀 선택'}</button></div>`}).join('');}
  const isHost=!!mine?.isHost,counts=Array.from({length:5},(_,i)=>state.players.filter(p=>p.teamIndex===i).length);const fullTeams=counts.filter(x=>x===2).length;
  $('startConditions').innerHTML=state.mode==='solo'?`<p>♟ <strong>개인전</strong> · 각각 말 4개 사용</p><p>👥 현재 <strong>${state.players.length}명</strong> (2~10명 필요)</p><p>✨ 증강 라운드마다 각자 카드 1장 선택</p>`:`<p>⚔ <strong>2인 1팀</strong> · 팀당 말 4개 공유</p><p>👥 현재 <strong>${state.players.length}명</strong> · 완성된 팀 <strong>${fullTeams}개</strong></p><p>✓ 참가하는 모든 팀을 2명씩 구성해야 시작할 수 있어요.</p>`;
- const settings=state.settings||{draftSeconds:45,rerolls:1,nakRate:2};
- if(!settingsDirty){$('settingSeconds').value=String(settings.draftSeconds);$('settingRerolls').value=String(settings.rerolls);$('settingNakRate').value=String(settings.nakRate??2);}
- $('settingSeconds').disabled=!isHost;$('settingRerolls').disabled=!isHost;$('settingNakRate').disabled=!isHost;
+ const settings=state.settings||{draftSeconds:45,rerolls:1,nakRate:2,chaosMode:'normal'};
+ if(!settingsDirty){$('settingSeconds').value=String(settings.draftSeconds);$('settingRerolls').value=String(settings.rerolls);$('settingNakRate').value=String(settings.nakRate??2);$('settingChaosMode').value=settings.chaosMode||'normal';}
+ $('settingSeconds').disabled=!isHost;$('settingRerolls').disabled=!isHost;$('settingNakRate').disabled=!isHost;$('settingChaosMode').disabled=!isHost;updateChaosDescription();
  $('saveSettingsBtn').classList.toggle('hidden',!isHost);$('saveSettingsBtn').disabled=!settingsDirty;
- $('settingsSummary').textContent=`현재 규칙: ${settings.draftSeconds}초 · 새로고침 ${settings.rerolls}회 · 낙 ${settings.nakRate??2}%${state.mode==='team'?' (팀 공용)':''}`;
+ $('settingsSummary').textContent=`현재 규칙: ${settings.draftSeconds}초 · 새로고침 ${settings.rerolls}회 · 낙 ${settings.nakRate??2}% · ${CHAOS_INFO[settings.chaosMode||'normal'].name}${state.mode==='team'?' (팀 공용)':''}`;
  const allowed=isHost&&(state.mode==='solo'?state.players.length>=2:fullTeams>=2&&counts.every(n=>n!==1));$('startBtn').disabled=!allowed;$('startBtn').textContent=isHost?'⚔ 대결 시작하기':'👑 방장 시작 대기 중';$('startHelp').textContent=isHost?'최소 인원과 팀 구성이 맞으면 시작할 수 있어요.':'방장이 시작하면 게임 화면으로 전환돼요.';
 }
 function renderRareHistory(){
  const history=state?.rareEventHistory||[];
- $('rareHistory').innerHTML=history.length?'<div class="rare-history-label">🌠 돌발 이벤트 기록</div>'+history.slice(0,4).map(e=>`<div class="rare-history-row"><span>${escapeHtml(e.emoji)}</span><div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.round)}라운드 · ${escapeHtml(e.teamName)} 진영</small></div></div>`).join(''):'<div class="rare-history-empty">🌠 돌발 이벤트는 2라운드부터 0.5%의 확률로 등장해요.</div>';
+ const eventMode=CHAOS_INFO[state?.settings?.chaosMode||'normal']||CHAOS_INFO.normal;
+ $('rareHistory').innerHTML=history.length?'<div class="rare-history-label">🌠 돌발 이벤트 기록</div>'+history.slice(0,4).map(e=>`<div class="rare-history-row"><span>${escapeHtml(e.emoji)}</span><div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.round)}라운드 · ${escapeHtml(e.teamName)} 진영</small></div></div>`).join(''):`<div class="rare-history-empty">🌠 ${eventMode.name} 모드 · ${eventMode.start}라운드부터 ${eventMode.rare} 확률로 등장해요.</div>`;
 }
 function syncRareEvent(){
  const ev=state?.rareEvent;
@@ -100,9 +107,12 @@ function syncRareEvent(){
  $('rareEventName').textContent=ev.name;
  $('rareEventTeam').textContent=`${ev.round}라운드 · ${ev.teamName} 진영에서 발동`;
  $('rareEventDescription').textContent=ev.detail;
+ const info=CHAOS_INFO[state.settings?.chaosMode||'normal']||CHAOS_INFO.normal;
+ $('rareEventOdds').textContent=`${info.name} · 윷 1회당 ${info.rare} · 라운드당 최대 ${info.limit}회`;
+ $('rareEventOverlay').classList.toggle('rapid-mode',state.settings?.chaosMode==='total');
  $('rareEventOverlay').classList.remove('hidden');
  if(rareTimer)clearTimeout(rareTimer);
- rareTimer=setTimeout(()=>{$('rareEventOverlay').classList.add('hidden');},7500);
+ rareTimer=setTimeout(()=>{$('rareEventOverlay').classList.add('hidden');},state.settings?.chaosMode==='total'?3300:7500);
 }
 function syncSecretReveal(){
  const ev=state?.secretOutcome;
@@ -366,8 +376,9 @@ function wire(){
  $('leaveBtn').addEventListener('click',leaveCurrentRoom);
  $('rerollBtn').addEventListener('click',()=>{if(state?.status==='draft'&&!state.draft.minePicked&&draftRemainingMs()>0)action('reroll');});
  $('confirmAugmentBtn').addEventListener('click',()=>{if(state?.status==='draft'&&!state.draft.minePicked&&chosenAugmentId&&draftRemainingMs()>0){const secret=augmentMap[chosenAugmentId]?.tier==='secret';if(secret&&!confirm('⚠ ??? 비밀 증강은 큰 손해나 즉시 탈락 위험이 있습니다. 선택하면 되돌릴 수 없어요. 그래도 선택할까요?'))return;action('augment',{id:chosenAugmentId});}});
- for(const id of ['settingSeconds','settingRerolls','settingNakRate'])$(id).addEventListener('change',()=>{settingsDirty=true;$('saveSettingsBtn').disabled=false;});
- $('saveSettingsBtn').addEventListener('click',async()=>{const draftSeconds=Number($('settingSeconds').value),rerolls=Number($('settingRerolls').value),nakRate=Number($('settingNakRate').value);const ok=await action('settings',{draftSeconds,rerolls,nakRate});if(ok){settingsDirty=false;toast('증강 규칙을 저장했어요.');if(state?.status==='lobby')renderLobby();}});
+ for(const id of ['settingSeconds','settingRerolls','settingNakRate','settingChaosMode'])$(id).addEventListener('change',()=>{settingsDirty=true;$('saveSettingsBtn').disabled=false;});
+ $('settingChaosMode').addEventListener('change',updateChaosDescription);
+ $('saveSettingsBtn').addEventListener('click',async()=>{const draftSeconds=Number($('settingSeconds').value),rerolls=Number($('settingRerolls').value),nakRate=Number($('settingNakRate').value),chaosMode=$('settingChaosMode').value;const ok=await action('settings',{draftSeconds,rerolls,nakRate,chaosMode});if(ok){settingsDirty=false;toast('증강 규칙을 저장했어요.');if(state?.status==='lobby')renderLobby();}});
  $('skipBtn').addEventListener('click',()=>action('skip'));
  $('startBtn').addEventListener('click',()=>action('start'));$('lobbyPlayers').addEventListener('click',e=>{const b=e.target.closest('[data-kick]');if(b&&confirm('이 참가자를 대기실에서 내보낼까요?'))action('kick',{id:b.dataset.kick});});$('teamLobby').addEventListener('click',e=>{const b=e.target.closest('[data-team]');if(b)action('team',{index:Number(b.dataset.team)});});
  $('rollBtn').addEventListener('click',async()=>{if(!isMine()||busy||rolling||!state?.turn?.throwsRemaining)return;rolling=true;PlayFX.begin(currentPlayer()?.name||'');$('sticks').classList.add('rolling');const ok=await action('roll');if(!ok)PlayFX.cancel();rolling=false;$('sticks').classList.remove('rolling');if(state)renderGame();});

@@ -13,7 +13,13 @@ const TIER_ODDS=Object.freeze({
  10:Object.freeze([.12,.43,.45]),
  13:Object.freeze([0,.20,.80])
 });
-const DEFAULT_SETTINGS=Object.freeze({draftSeconds:45,rerolls:1,nakRate:2});
+const CHAOS_PRESETS=Object.freeze({
+ normal:Object.freeze({name:'일반',rareRate:0.005,rareMaxPerRound:1,rareStartRound:2,secretChance:0.20}),
+ chaos:Object.freeze({name:'혼돈',rareRate:0.25,rareMaxPerRound:3,rareStartRound:1,secretChance:0.40}),
+ total:Object.freeze({name:'완전 혼돈',rareRate:0.75,rareMaxPerRound:8,rareStartRound:1,secretChance:0.70})
+});
+const DEFAULT_SETTINGS=Object.freeze({draftSeconds:45,rerolls:1,nakRate:2,chaosMode:'normal'});
+const chaosFor=room=>CHAOS_PRESETS[getSettings(room).chaosMode]||CHAOS_PRESETS.normal;
 const NAK_RATE_OPTIONS=[0,2,3,5];
 const TEAM_ONLY_AUGMENTS=new Set(['n05','n13','n20']);
 const DRAFT_TIME_OPTIONS=[15,30,45,60,90,120];
@@ -35,11 +41,12 @@ const RARE_EVENTS=Object.freeze([
 function getSettings(room){return {...DEFAULT_SETTINGS,...room.settings};}
 function updateSettings(room,p,settings){
  if(room.status!=='lobby'||p.id!==room.hostId)fail('대기실에서 방장만 증강 설정을 바꿀 수 있어요.');
- const draftSeconds=Number(settings?.draftSeconds),rerolls=Number(settings?.rerolls),nakRate=Number(settings?.nakRate??getSettings(room).nakRate);
+ const draftSeconds=Number(settings?.draftSeconds),rerolls=Number(settings?.rerolls),nakRate=Number(settings?.nakRate??getSettings(room).nakRate),chaosMode=String(settings?.chaosMode??getSettings(room).chaosMode);
  if(!DRAFT_TIME_OPTIONS.includes(draftSeconds))fail('선택 시간은 15·30·45·60·90·120초 중에서 골라 주세요.');
  if(!REROLL_OPTIONS.includes(rerolls))fail('새로고침은 0·1·2·3·5회 중에서 골라 주세요.');
  if(!NAK_RATE_OPTIONS.includes(nakRate))fail('낙 확률은 끔·2%·3%·5% 중에서 골라 주세요.');
- room.settings={draftSeconds,rerolls,nakRate};log(room,`⚙️ 증강 ${draftSeconds}초 · 새로고침 ${rerolls}회 · 낙 ${nakRate}%로 설정했어요.`);
+ if(!Object.hasOwn(CHAOS_PRESETS,chaosMode))fail('돌발 이벤트 모드는 일반·혼돈·완전 혼돈 중 선택해 주세요.');
+ room.settings={draftSeconds,rerolls,nakRate,chaosMode};log(room,`⚙️ 증강 ${draftSeconds}초 · 새로고침 ${rerolls}회 · 낙 ${nakRate}% · ${CHAOS_PRESETS[chaosMode].name} 모드로 설정했어요.`);
 }
 
 const NODES={};
@@ -105,7 +112,7 @@ for(const p2 of room.players){if(room.teams[p2.teamId]){room.teams[p2.teamId].me
 room.status='draft';room.round=1;room.cursor=0;room.powerMarks={};room.portal=null;room.pathSeal=null;room.pendingDilemmas=[];room.reverseRound=0;room.reverseNextRound=false;room.winner=null;room.turn=null;room.rollSerial=0;room.lastRoll=null;room.territory={};room.rareEvents=[];room.lastRareEvent=null;room.lastRareRound=0;
 log(room,`대결 시작! ${room.teamOrder.length}개 진영이 윷의 전장에 들어왔어요.`);createDraft(room);
 }
-function sampleOffer(t,round,avoid=[],tierPattern=null,mode='solo'){
+function sampleOffer(t,round,avoid=[],tierPattern=null,mode='solo',secretChance=SECRET_OFFER_CHANCE){
  const owned=new Set(t.augments),seen=new Set(avoid),out=[];
  const ratios=TIER_ODDS[round]||TIER_ODDS[13];
  for(let k=0;k<3;k++){
@@ -119,7 +126,7 @@ function sampleOffer(t,round,avoid=[],tierPattern=null,mode='solo'){
  // The entire 3-card set, not each individual card, gets one 20% chance.
  // Secret cards a team already owns never reappear.
  const secrets=SECRET_AUGMENTS.filter(a=>!owned.has(a.id));
- if(out.length===3&&secrets.length&&Math.random()<SECRET_OFFER_CHANCE){
+ if(out.length===3&&secrets.length&&Math.random()<secretChance){
   const fresh=secrets.filter(a=>!seen.has(a.id));
   const pool=fresh.length?fresh:secrets;
   out[crypto.randomInt(3)]=pool[crypto.randomInt(pool.length)].id;
@@ -127,7 +134,7 @@ function sampleOffer(t,round,avoid=[],tierPattern=null,mode='solo'){
  return out;
 }
 function createDraft(room){refreshRound(room);resolveDilemmas(room,Date.now(),true);const offers={},seen={},rerollsLeft={};const settings=getSettings(room);
- for(const id of room.teamOrder.filter(id=>!room.teams[id].eliminated)){offers[id]=sampleOffer(room.teams[id],room.round,[],null,room.mode);seen[id]=offers[id].slice();rerollsLeft[id]=settings.rerolls;}
+ for(const id of room.teamOrder.filter(id=>!room.teams[id].eliminated)){offers[id]=sampleOffer(room.teams[id],room.round,[],null,room.mode,chaosFor(room).secretChance);seen[id]=offers[id].slice();rerollsLeft[id]=settings.rerolls;}
  const startedAt=Date.now();room.draft={stage:room.round,offers,seen,rerollsLeft,picked:{},startedAt,expiresAt:startedAt+settings.draftSeconds*1000};room.status='draft';
  log(room,`✨ ${room.round}라운드 증강 선택 시작! 제한시간 ${settings.draftSeconds}초 · 새로고침 ${settings.rerolls}회`);
 }
@@ -138,8 +145,8 @@ function rerollAugments(room,p){
  if((d.rerollsLeft[t.id]??0)<=0)fail('이번 증강 선택에서 사용할 수 있는 새로고침을 모두 사용했어요.');
  if(t.eliminated)fail('탈락한 진영은 증강을 새로고침할 수 없어요.');
  const old=d.offers[t.id],pattern=old.map(id=>BY_ID[id]?.tier);
- const seen=d.seen[t.id]||old.slice();const next=sampleOffer(t,room.round,seen,pattern,room.mode);
- // 일반 카드의 등급은 유지하고, ??? 슬롯은 독립 20% 확률로 다시 결정
+ const seen=d.seen[t.id]||old.slice();const next=sampleOffer(t,room.round,seen,pattern,room.mode,chaosFor(room).secretChance);
+ // 일반 카드 등급은 유지하며 비밀 증강은 방장 설정 모드의 확률로 독립 재판정합니다.
  d.offers[t.id]=next;d.seen[t.id]=[...new Set([...seen,...next])];d.rerollsLeft[t.id]--;
  log(room,`🔄 ${teamLabel(t)} 증강 새로고침 (남은 횟수 ${d.rerollsLeft[t.id]}회)`);
 }
@@ -324,11 +331,14 @@ function roll(room,p,testOptions={}){const turn=turnFor(room,p);if(turn.throwsRe
  if(new Set(turn.rollNames).size>=3&&has(t,'g15')&&!isUsed(room,'mahjong')){use(room,'mahjong');addThrows(room,2,'마작 삼색');}
  if(turn.rollNames.includes('윷')&&turn.rollNames.includes('모')&&has(t,'p10')&&!isUsed(room,'royal')){use(room,'royal');addThrows(room,3,'로열 플러시');}
  const item={id:turn.rollSeq,name:info.name,steps:info.steps};turn.queue.push(item);turn.lastFace=faces;turn.lastResult=info.name;recordRoll(room,p,info.name,faces,info.steps);log(room,`${p.name}님 → ${info.name} (${info.steps>0?'+':''}${info.steps}칸)`);
- // Server-side random draw: 1/200 per roll, limited to one hit per round across all players.
- if(room.round>=2&&room.lastRareRound!==room.round&&crypto.randomInt(200)===0)triggerRareEvent(room,item);
+ // 서버에서만 난수를 판정하고, 방 전체 라운드 이벤트 상한을 적용합니다.
+ const chaos=chaosFor(room);
+ if(room.round>=chaos.rareStartRound && crypto.randomInt(10000)<Math.round(chaos.rareRate*10000))triggerRareEvent(room,item);
  return item;}
 function triggerRareEvent(room,item,forcedId=null){
- if(room.status!=='playing'||!room.turn||room.round<2||room.lastRareRound===room.round)return null;
+ const config=chaosFor(room);
+ if(room.status!=='playing'||!room.turn||room.round<config.rareStartRound)return null;
+ if((room.rareEvents||[]).filter(e=>e.round===room.round).length>=config.rareMaxPerRound)return null;
  // Natural roll only: the caller (roll) checks the rare random chance. Forced ID is for deterministic tests.
  const eligible=RARE_EVENTS.filter(e=>item.steps>0||!['stepPlus','stepMinus','stepPlusThree','doubleLuck'].includes(e.kind));
  const ev=forcedId?eligible.find(e=>e.id===forcedId):eligible[crypto.randomInt(eligible.length)];
@@ -572,4 +582,4 @@ function publicState(room,p,online={}){const mine=p.teamId?room.teams[p.teamId]:
  if(room.draft)result.draft={stage:room.draft.stage,selectedTeams:Object.keys(room.draft.picked),totalTeams:survivingTeams(room).length,expiresAt:room.draft.expiresAt||room.draft.startedAt+getSettings(room).draftSeconds*1000,rerollsLeft:mine?(room.draft.rerollsLeft?.[mine.id]??0):0,offers:mine&&!mine.eliminated&&!room.draft.picked[mine.id]?(room.draft.offers[mine.id]||[]):[],minePicked:mine?(!!room.draft.picked[mine.id]||!!mine.eliminated):false,mineEliminated:!!mine?.eliminated};
  return result;
 }
-module.exports={TIER_ODDS,AUGMENTS,SECRET_AUGMENTS,ALL_AUGMENTS,BY_ID,SECRET_OFFER_CHANCE,sampleOffer,chooseSecretOutcome,applySecretAugment,survivingTeams,COLORS,TEAM_NAMES,NODES,OUTER,TRACKS,DRAFT_ROUNDS,DEFAULT_SETTINGS,DRAFT_TIME_OPTIONS,REROLL_OPTIONS,NAK_RATE_OPTIONS,TEAM_ONLY_AUGMENTS,RARE_EVENT_CHANCE,RARE_EVENTS,triggerRareEvent,updateSettings,rerollAugments,resolveDraftTimeout,createRoom,addPlayer,auth,chooseTeam,kick,leaveLobby,leaveGame,stopGame,resetGame,handleDisconnectedTurn,autoDraft,skipTurn,begin,chooseAugment,roll,move,activatePower,resolveDilemma,resolveDilemmas,publicState,previewMove,computeMove};
+module.exports={CHAOS_PRESETS,chaosFor,TIER_ODDS,AUGMENTS,SECRET_AUGMENTS,ALL_AUGMENTS,BY_ID,SECRET_OFFER_CHANCE,sampleOffer,chooseSecretOutcome,applySecretAugment,survivingTeams,COLORS,TEAM_NAMES,NODES,OUTER,TRACKS,DRAFT_ROUNDS,DEFAULT_SETTINGS,DRAFT_TIME_OPTIONS,REROLL_OPTIONS,NAK_RATE_OPTIONS,TEAM_ONLY_AUGMENTS,RARE_EVENT_CHANCE,RARE_EVENTS,triggerRareEvent,updateSettings,rerollAugments,resolveDraftTimeout,createRoom,addPlayer,auth,chooseTeam,kick,leaveLobby,leaveGame,stopGame,resetGame,handleDisconnectedTurn,autoDraft,skipTurn,begin,chooseAugment,roll,move,activatePower,resolveDilemma,resolveDilemmas,publicState,previewMove,computeMove};

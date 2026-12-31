@@ -1,6 +1,6 @@
 {
   "name": "augmented-yutnori-multiplayer",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "private": true,
   "description": "10인 증강 윷놀이 · 73종 증강 · 전술/시너지 · 온라인 멀티플레이 서버",
   "scripts": {

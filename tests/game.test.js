@@ -27,12 +27,12 @@ test('접속한 플레이어의 차례는 방장이 강제로 넘길 수 없음'
 
 test('방장만 대기실에서 증강 선택 시간과 새로고침 횟수를 지정 가능',()=>{
  const r=room(),[host,guest]=r.players;
- assert.deepEqual(r.settings,{draftSeconds:45,rerolls:1,nakRate:0});
+ assert.deepEqual(r.settings,{draftSeconds:45,rerolls:1,nakRate:0,chaosMode:'normal'});
  assert.throws(()=>G.updateSettings(r,guest,{draftSeconds:30,rerolls:3}),/방장만/);
  assert.throws(()=>G.updateSettings(r,host,{draftSeconds:18,rerolls:3}),/선택 시간/);
  assert.throws(()=>G.updateSettings(r,host,{draftSeconds:30,rerolls:99}),/새로고침/);
  G.updateSettings(r,host,{draftSeconds:90,rerolls:5,nakRate:0});
- assert.deepEqual(G.publicState(r,host).settings,{draftSeconds:90,rerolls:5,nakRate:0});
+ assert.deepEqual(G.publicState(r,host).settings,{draftSeconds:90,rerolls:5,nakRate:0,chaosMode:'normal'});
  G.begin(r,host);
  assert.equal(r.draft.expiresAt-r.draft.startedAt,90000);
  assert.equal(r.draft.rerollsLeft[host.teamId],5);
