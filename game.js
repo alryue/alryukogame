@@ -24,19 +24,34 @@ const NAK_RATE_OPTIONS=[0,2,3,5];
 const TEAM_ONLY_AUGMENTS=new Set(['n05','n13','n20']);
 const DRAFT_TIME_OPTIONS=[15,30,45,60,90,120];
 const REROLL_OPTIONS=[0,1,2,3,5];
-// One mystery slot appears in 20% of full three-card offers, including rerolls.
+// Existing special draft and rare-event odds remain unchanged by this balance update.
 const SECRET_OFFER_CHANCE=0.20;
-// 0.5% chance per throw, from round 2 onward; at most one rare event per entire room per round.
 const RARE_EVENT_CHANCE=0.005;
+// In full chaos, powerful chain bonuses and all-team bonuses are excluded.
+// The new lower-impact and tactical events appear in chaos / full chaos only.
 const RARE_EVENTS=Object.freeze([
- {id:'goblin',emoji:'👺',name:'도깨비의 장난',detail:'이번 윷 결과의 이동 칸 수가 2칸 늘어나요.',kind:'stepPlus'},
+ {id:'goblin',emoji:'👺',name:'도깨비의 장난',detail:'이번 윷 결과의 이동 칸 수가 2칸 늘어나요.',kind:'stepPlus',blockedInTotal:true},
  {id:'pouch',emoji:'🧧',name:'수상한 복주머니',detail:'이번 차례에 윷을 한 번 더 던질 수 있어요.',kind:'extraThrow'},
  {id:'wind',emoji:'🍃',name:'갑작스러운 역풍',detail:'이번 윷 결과의 이동 칸 수가 1칸 줄어요. (최소 1칸)',kind:'stepMinus'},
  {id:'moon',emoji:'🌙',name:'보름달의 가호',detail:'현재 진영은 다음 차례에 윷을 한 번 더 던질 수 있어요.',kind:'nextThrow'},
- {id:'festival',emoji:'🏮',name:'한밤의 대동제',detail:'모든 진영이 다음 차례에 윷을 한 번 더 던질 수 있어요.',kind:'allNext'},
- {id:'meteor',emoji:'☄️',name:'별똥별의 길',detail:'이번 윷 결과의 이동 칸 수가 3칸 늘어나요.',kind:'stepPlusThree'},
- {id:'rainbow',emoji:'🌈',name:'일곱 빛깔 행운',detail:'이번 이동에 1칸이 추가되고, 윷을 한 번 더 던질 수 있어요.',kind:'doubleLuck'},
- {id:'sharing',emoji:'🤝',name:'흥겨운 나눔',detail:'현재 진영을 제외한 모든 진영이 다음 차례에 윷을 한 번 더 던질 수 있어요.',kind:'othersNext'},
+ {id:'festival',emoji:'🏮',name:'한밤의 대동제',detail:'모든 진영이 다음 차례에 윷을 한 번 더 던질 수 있어요.',kind:'allNext',blockedInTotal:true},
+ {id:'meteor',emoji:'☄️',name:'별똥별의 길',detail:'이번 윷 결과의 이동 칸 수가 3칸 늘어나요.',kind:'stepPlusThree',blockedInTotal:true},
+ {id:'rainbow',emoji:'🌈',name:'일곱 빛깔 행운',detail:'이번 이동에 1칸이 추가되고, 윷을 한 번 더 던질 수 있어요.',kind:'doubleLuck',blockedInTotal:true},
+ {id:'sharing',emoji:'🤝',name:'흥겨운 나눔',detail:'현재 진영을 제외한 모든 진영이 다음 차례에 윷을 한 번 더 던질 수 있어요.',kind:'othersNext',blockedInTotal:true},
+ {id:'cloudbridge',emoji:'☁️',name:'구름다리',detail:'이번 이동이 1~2칸이면 +1칸, 3칸 이상이면 -1칸이에요.',kind:'gentleBalance',chaosOnly:true},
+ {id:'scale',emoji:'⚖️',name:'운명의 저울',detail:'다른 진영보다 뒤처져 있으면 이번 이동 +2칸, 아니면 -1칸이에요.',kind:'catchUp',chaosOnly:true},
+ {id:'mirror',emoji:'🪞',name:'숫자 뒤집기',detail:'이번 이동의 칸 수를 바꿔요: 1↔3, 2↔4, 5→3.',kind:'mirrorSteps',chaosOnly:true},
+ {id:'lotus',emoji:'🪷',name:'수호의 연꽃',detail:'현재 라운드 동안 우리 진영이 당하는 말 잡기 1회를 막아요.',kind:'ward',chaosOnly:true},
+ {id:'draw',emoji:'🎴',name:'반반 제비',detail:'절반의 확률로 이번 이동 +2칸, 아니면 -1칸이에요.',kind:'drawLots',chaosOnly:true},
+ {id:'footprint',emoji:'🐾',name:'먹물 발자국',detail:'내 말이 있는 칸에 적의 이동을 늦추는 표식을 남겨요. 말이 없다면 이번 이동 +1칸이에요.',kind:'inkMark',chaosOnly:true},
+ {id:'split',emoji:'🪵',name:'둘로 나눈 윷',detail:'이번 이동 결과를 (현재 칸 수 -1)칸과 1칸으로 나눠, 서로 다른 말에 사용할 수 있어요.',kind:'splitRoll',chaosOnly:true},
+ {id:'promise',emoji:'🔔',name:'내일의 약속',detail:'이번 이동 -1칸 대신 우리 진영의 다음 차례 던지기 +1회를 예약해요.',kind:'futureTrade',chaosOnly:true},
+ // 공용 이벤트는 모든 모드의 추첨 목록에 포함되며, 살아 있는 모든 진영에 동일하게 적용합니다.
+ {id:'allBreeze',emoji:'🌬️',name:'사방의 순풍',detail:'모든 진영의 다음 정상 이동이 1칸 늘어나요. 진영당 한 번만 적용돼요.',kind:'allStepPlus',global:true},
+ {id:'allMist',emoji:'🌫️',name:'함께 걷는 안개',detail:'모든 진영의 다음 정상 이동이 1칸 줄어요(최소 1칸). 진영당 한 번만 적용돼요.',kind:'allStepMinus',global:true},
+ {id:'allWard',emoji:'🛡️',name:'열두 수호신의 가호',detail:'모든 진영이 말 잡기 공격을 1회 막는 보호막을 받아요. 다음 라운드 끝까지 유지돼요.',kind:'allWard',global:true},
+ {id:'allToken',emoji:'🎍',name:'나눔의 윷가락',detail:'모든 진영이 다음 차례에 1칸짜리 보너스 이동 결과를 하나 받아요. 중복 지급되지 않아요.',kind:'allToken',global:true},
+ {id:'allReverse',emoji:'🥁',name:'뒤집힌 장단',detail:'다음 라운드는 모든 참가자의 차례 순서가 거꾸로 진행돼요.',kind:'allReverse',global:true}
 ]);
 function getSettings(room){return {...DEFAULT_SETTINGS,...room.settings};}
 function updateSettings(room,p,settings){
@@ -271,6 +286,7 @@ function startTurn(room){
  }
  const player=room.players[room.cursor];const t=room.teams[player.teamId];
  room.turnSerial++;t.noBonusThisTurn=!!t.noBonusNext;t.noBonusNext=false;room.turn={playerId:player.id,teamId:t.id,throwsRemaining:Math.min(8,1+(t.noBonusThisTurn?0:t.pendingBonus)),queue:[],flags:{},rollNames:[],lastFace:[false,true,false,true],lastResult:null,rollSeq:0,startedAt:Date.now()};
+ if(t.pendingSharedToken){t.pendingSharedToken=false;room.turn.rollSeq=1;room.turn.queue.push({id:1,name:'나눔의 한 칸',steps:1});log(room,`🎍 ${teamLabel(t)} 공용 이벤트 보너스 이동 1칸 지급!`);}
  if(t.pendingBonus){log(room,t.noBonusThisTurn?'⚖️ 추가 던지기 취소':`🎭 ${teamLabel(t)} 추가 던지기 ${t.pendingBonus}회`);t.pendingBonus=0;}
  room.status='playing';log(room,`🎲 ${room.round}라운드 · ${player.name}님의 차례`);
 }
@@ -335,28 +351,83 @@ function roll(room,p,testOptions={}){const turn=turnFor(room,p);if(turn.throwsRe
  const chaos=chaosFor(room);
  if(room.round>=chaos.rareStartRound && crypto.randomInt(10000)<Math.round(chaos.rareRate*10000))triggerRareEvent(room,item);
  return item;}
+function eligibleRareEvents(room,item){
+ const mode=getSettings(room).chaosMode||'normal';
+ const team=room.turn&&room.teams[room.turn.teamId];
+ const usedThisRound=new Set((room.rareEvents||[]).filter(e=>e.round===room.round).map(e=>e.eventId));
+ return RARE_EVENTS.filter(ev=>{
+  if(mode==='normal'&&ev.chaosOnly)return false;
+  if(mode==='total'&&ev.blockedInTotal)return false;
+  if(mode==='total'&&usedThisRound.has(ev.id))return false;
+  const survivors=room.teamOrder.map(id=>room.teams[id]).filter(t=>t&&!t.eliminated);
+  if(ev.kind==='allStepPlus'&&survivors.every(t=>(t.sharedStepBias||0)>=1))return false;
+  if(ev.kind==='allStepMinus'&&survivors.every(t=>(t.sharedStepBias||0)<=-1))return false;
+  if(ev.kind==='allWard'&&survivors.every(t=>(t.sharedWardCharges||0)>0&&(t.sharedWardUntil||0)>=room.round+1))return false;
+  if(ev.kind==='allToken'&&survivors.every(t=>t.pendingSharedToken))return false;
+  if(ev.kind==='allReverse'&&room.reverseNextRound)return false;
+  if(item.steps<=0&&['stepPlus','stepMinus','stepPlusThree','doubleLuck','gentleBalance','catchUp','mirrorSteps','drawLots','inkMark','splitRoll','futureTrade'].includes(ev.kind))return false;
+  if(ev.kind==='splitRoll'&&item.steps<=1)return false;
+  if(ev.kind==='futureTrade'&&(item.steps<=1||(team?.pendingBonus||0)>=1))return false;
+  return true;
+ });
+}
 function triggerRareEvent(room,item,forcedId=null){
- const config=chaosFor(room);
+ const config=chaosFor(room),mode=getSettings(room).chaosMode;
  if(room.status!=='playing'||!room.turn||room.round<config.rareStartRound)return null;
  if((room.rareEvents||[]).filter(e=>e.round===room.round).length>=config.rareMaxPerRound)return null;
- // Natural roll only: the caller (roll) checks the rare random chance. Forced ID is for deterministic tests.
- const eligible=RARE_EVENTS.filter(e=>item.steps>0||!['stepPlus','stepMinus','stepPlusThree','doubleLuck'].includes(e.kind));
- const ev=forcedId?eligible.find(e=>e.id===forcedId):eligible[crypto.randomInt(eligible.length)];
+ // Full chaos: max two events per player's turn, no repeat of a named event within a round.
+ if(mode==='total'&&(room.rareEvents||[]).filter(e=>e.turnSerial===room.turnSerial).length>=2)return null;
+ const eligible=eligibleRareEvents(room,item);
+ const ev=forcedId?eligible.find(e=>e.id===forcedId):eligible.length?eligible[crypto.randomInt(eligible.length)]:null;
  if(!ev)return null;
- const t=room.teams[room.turn.teamId];
+ const t=room.teams[room.turn.teamId];let detail=ev.detail;
  switch(ev.kind){
   case 'stepPlus':item.steps+=2;break;
   case 'extraThrow':addThrows(room,1);break;
   case 'stepMinus':item.steps=Math.max(1,item.steps-1);break;
   case 'nextThrow':t.pendingBonus=Math.min(3,(t.pendingBonus||0)+1);break;
-  case 'allNext':for(const team of Object.values(room.teams))team.pendingBonus=Math.min(3,(team.pendingBonus||0)+1);break;
+  case 'allNext':for(const team of Object.values(room.teams))if(!team.eliminated)team.pendingBonus=Math.min(3,(team.pendingBonus||0)+1);break;
   case 'stepPlusThree':item.steps+=3;break;
   case 'doubleLuck':item.steps++;addThrows(room,1);break;
-  case 'othersNext':for(const team of Object.values(room.teams))if(team.id!==t.id)team.pendingBonus=Math.min(3,(team.pendingBonus||0)+1);break;
+  case 'othersNext':for(const team of Object.values(room.teams))if(team.id!==t.id&&!team.eliminated)team.pendingBonus=Math.min(3,(team.pendingBonus||0)+1);break;
+  case 'gentleBalance':item.steps=Math.max(1,item.steps+(item.steps<=2?1:-1));break;
+  case 'catchUp':{const trailing=behind(room,t);item.steps=Math.max(1,item.steps+(trailing?2:-1));detail=trailing?'뒤처진 진영 보너스! 이번 이동 +2칸.':'앞서거나 동률인 진영: 이번 이동 -1칸 (최소 1칸).';break;}
+  case 'mirrorSteps':item.steps=({1:3,2:4,3:1,4:2,5:3})[item.steps]||Math.max(1,item.steps);break;
+  case 'ward':t.rareWardRound=room.round;t.rareWardCharges=1;break;
+  case 'drawLots':{const win=crypto.randomInt(2)===0;item.steps=Math.max(1,item.steps+(win?2:-1));detail=win?'제비 대박! 이번 이동 +2칸.':'아쉬운 제비! 이번 이동 -1칸 (최소 1칸).';break;}
+  case 'inkMark':{
+   const own=t.pieces.filter(pc=>pc.node&&pc.node!=='done'&&pc.node!=='dead'&&NODES[pc.node]);
+   const pc=own.sort((a,b)=>b.idx-a.idx)[0];
+   if(pc){room.powerMarks=room.powerMarks||{};room.powerMarks[pc.node]={kind:'ghost',teamId:t.id,round:room.round};detail=`${pc.node} 칸에 먹물 발자국을 남겼어요. 적이 이 칸에 도착하면 이동력이 1칸 줄어요.`;}
+   else{item.steps++;detail='말판에 내 말이 없어 이번 이동 +1칸을 받았어요.';}
+   break;
+  }
+  case 'splitRoll':{
+   item.steps-=1;
+   room.turn.rollSeq++;
+   room.turn.queue.push({id:room.turn.rollSeq,name:'나눠진 한 칸',steps:1});
+   detail=`이번 이동을 ${item.steps}칸과 1칸으로 나눴어요. 두 이동 결과를 따로 선택할 수 있어요.`;
+   break;
+  }
+  case 'futureTrade':item.steps=Math.max(1,item.steps-1);t.pendingBonus=Math.min(1,(t.pendingBonus||0)+1);break;
+  case 'allStepPlus':
+   for(const team of survivingTeams(room).map(id=>room.teams[id]))team.sharedStepBias=Math.min(1,(team.sharedStepBias||0)+1);
+   break;
+  case 'allStepMinus':
+   for(const team of survivingTeams(room).map(id=>room.teams[id]))team.sharedStepBias=Math.max(-1,(team.sharedStepBias||0)-1);
+   break;
+  case 'allWard':
+   for(const team of survivingTeams(room).map(id=>room.teams[id])){team.sharedWardCharges=1;team.sharedWardUntil=room.round+1;}
+   break;
+  case 'allToken':
+   for(const team of survivingTeams(room).map(id=>room.teams[id]))team.pendingSharedToken=true;
+   break;
+  case 'allReverse':room.reverseNextRound=true;break;
  }
- const hit={id:crypto.randomUUID(),eventId:ev.id,emoji:ev.emoji,name:ev.name,detail:ev.detail,round:room.round,teamId:t.id,teamName:t.name,at:Date.now()};
+ if(room.lastRoll&&room.turn.playerId===room.lastRoll.playerId&&room.lastRoll.name===item.name){room.lastRoll.steps=item.steps;}
+ const hit={id:crypto.randomUUID(),eventId:ev.id,emoji:ev.emoji,name:ev.name,detail,scope:ev.global?'all':'team',round:room.round,turnSerial:room.turnSerial,teamId:ev.global?null:t.id,teamName:ev.global?'모든 진영':t.name,at:Date.now()};
  room.lastRareRound=room.round;room.lastRareEvent=hit;room.rareEvents=[hit,...(room.rareEvents||[])].slice(0,10);
- log(room,`🌠 돌발 이벤트 발생! ${ev.emoji} ${ev.name} · ${teamLabel(t)} — ${ev.detail}`);
+ log(room,`🌠 돌발 이벤트 발생! ${ev.emoji} ${ev.name} · ${ev.global?'모든 진영':teamLabel(t)} — ${detail}`);
  return hit;
 }
 function computeMove(pc,steps){let route=pc.route||'outer',idx=pc.idx;if(pc.node===null){route='outer';idx=steps<0?0:steps-1;}else idx+=steps;
@@ -388,6 +459,7 @@ function previewMove(room,p,index,rollId){const turn=room.turn,t=teamFor(room,p)
   if(has(t,'s16')&&!isUsed(room,'checkers')&&pathEnemy(room,t,pc,steps)){steps++;effects.push('checkers');}
  }
  if(steps>0&&t.secretModifier){const before=steps;steps=Math.max(1,steps+t.secretModifier);effects.push('secret');}
+ if(steps>0&&(t.sharedStepBias||0)!==0){steps=Math.max(1,steps+t.sharedStepBias);effects.push('sharedBias');}
  let target=computeMove(pc,steps);
  if(['P8','P18'].includes(target.node)&&has(t,'s17')&&!isUsed(room,'ladder')){steps+=2;target=computeMove(pc,steps);effects.push('ladder');}
  if(target.node==='X'&&has(t,'g12')&&!isUsed(room,'warp')){target={node:'P20',route:target.route,idx:TRACKS[target.route].length-1,done:false,warped:true};effects.push('warp');}
@@ -401,7 +473,11 @@ function previewMove(room,p,index,rollId){const turn=room.turn,t=teamFor(room,p)
  return {...target,group,steps,source:pc.node,roll:item,effects};}
 function ownPiecesOnNode(room,teamId,node){return room.teams[teamId].pieces.map((pc,i)=>pc.node===node?i:-1).filter(i=>i>=0);}
 function finishCheck(room,t){if(t.pieces.every(pc=>pc.node==='done'||pc.node==='dead')&&t.pieces.some(pc=>pc.node==='done')){room.winner=t.id;room.status='finished';log(room,`🏆 ${teamLabel(t)} 승리! 움직일 수 있는 말을 모두 골인시켰어요!`);return true;}return false;}
-function captureIndices(room,byTeam,other,ids,reason){if(!ids.length)return 0;let revived=false;for(const i of ids){const pc=other.pieces[i];if(has(other,'n02')&&!other.once.reflectSaved){other.once.reflectSaved=true;moveBack(pc,3);log(room,`🪞 ${teamLabel(other)} 반사신경! 말 1개가 3칸 후퇴해 살아남았어요.`);}
+function captureIndices(room,byTeam,other,ids,reason){if(!ids.length)return 0;
+ // A rare-event ward also protects against tactical area captures (not only standard landings).
+ if(other.rareWardRound===room.round&&(other.rareWardCharges||0)>0){other.rareWardCharges--;log(room,`🪷 ${teamLabel(other)} 수호의 연꽃! ${reason} 공격 1회를 막았어요.`);return 0;}
+ if((other.sharedWardCharges||0)>0&&(other.sharedWardUntil||0)>=room.round){other.sharedWardCharges--;log(room,`🛡️ ${teamLabel(other)} 열두 수호신의 가호! ${reason} 공격 1회를 막았어요.`);return 0;}
+ let revived=false;for(const i of ids){const pc=other.pieces[i];if(has(other,'n02')&&!other.once.reflectSaved){other.once.reflectSaved=true;moveBack(pc,3);log(room,`🪞 ${teamLabel(other)} 반사신경! 말 1개가 3칸 후퇴해 살아남았어요.`);}
  else if(has(other,'p09')&&other.once.phoenixRound!==room.round&&!revived){other.once.phoenixRound=room.round;pc.node='P10';pc.route='north';pc.idx=9;revived=true;log(room,`🔥 ${teamLabel(other)} 불사조 부활! 말 1개가 P10 칸에서 부활했어요.`);}
  else if(has(other,'g14')&&other.once.castleRound!==room.round&&!revived){other.once.castleRound=room.round;pc.node='P1';pc.route='outer';pc.idx=0;revived=true;log(room,`♔ ${teamLabel(other)} 캐슬링 발동! 말 1개가 P1 칸으로 돌아왔어요.`);}
  else if(has(other,'n08')){pc.node='dead';pc.route='outer';pc.idx=-1;log(room,`📜 ${teamLabel(other)} 파국의 계약! 말 1개가 영구 탈락했어요.`);}
@@ -448,6 +524,10 @@ function move(room,p,index,rollId){const turn=turnFor(room,p,true),t=teamFor(roo
  const blockedTeams=room.teamOrder.filter(id=>id!==t.id&&r.node&&r.node!=='done'&&ownPiecesOnNode(room,id,r.node).length);
  const reflecting=blockedTeams.find(id=>{const other=room.teams[id];return has(other,'n10')&&(other.charges.reflect||0)<2;});
  if(reflecting){const other=room.teams[reflecting];other.charges.reflect=(other.charges.reflect||0)+1;for(const j of r.group)moveBack(t.pieces[j],2);log(room,`🔁 ${teamLabel(other)} 뒤집힌 판! 공격 말이 2칸 후퇴했어요.`);if(turn.throwsRemaining===0&&!turn.queue.length)advance(room);return;}
+ const rareWard=blockedTeams.find(id=>{const team=room.teams[id];return team.rareWardRound===room.round&&(team.rareWardCharges||0)>0;});
+ if(rareWard){const team=room.teams[rareWard];team.rareWardCharges--;log(room,`🪷 ${teamLabel(team)} 수호의 연꽃! 잡기 공격 1회를 막았어요.`);if(turn.throwsRemaining===0&&!turn.queue.length)advance(room);return;}
+ const commonWard=blockedTeams.find(id=>{const team=room.teams[id];return (team.sharedWardCharges||0)>0&&(team.sharedWardUntil||0)>=room.round;});
+ if(commonWard){const team=room.teams[commonWard];team.sharedWardCharges--;log(room,`🛡️ ${teamLabel(team)} 열두 수호신의 가호! 잡기 공격 1회를 막았어요.`);if(turn.throwsRemaining===0&&!turn.queue.length)advance(room);return;}
  const defender=blockedTeams.find(id=>{const team=room.teams[id],limit=has(team,'g13')?2:has(team,'s05')?1:0;if(!limit)return false;if(team.defenseSerial!==room.turnSerial){team.defenseSerial=room.turnSerial;team.defenseCount=0;}if(team.defenseCount>=limit)return false;team.defenseCount++;return true;});
  if(defender){log(room,`🛡️ ${teamLabel(room.teams[defender])} 방어 성공! ${p.name}님의 진입이 막혔어요.`);if(turn.throwsRemaining===0&&!turn.queue.length)advance(room);return;}
  if(r.node&&r.node!=='done'){
@@ -456,6 +536,7 @@ function move(room,p,index,rollId){const turn=turnFor(room,p,true),t=teamFor(roo
  }
  if(r.effects.includes('ghost')&&r.ghostAt&&room.powerMarks)delete room.powerMarks[r.ghostAt];
  for(const j of r.group){Object.assign(t.pieces[j],{node:r.node,route:r.route,idx:r.idx,lastControllerId:p.id});}
+ if(r.effects.includes('sharedBias')){log(room,`🌬️ 공용 이동 효과 적용: ${teamLabel(t)} ${t.sharedStepBias>0?'+1칸':'-1칸'}`);t.sharedStepBias=0;}
  if(has(t,'n01')&&!isUsed(room,'ghostPlaced')&&r.node&&r.node!=='done'){
   use(room,'ghostPlaced');room.powerMarks??={};room.powerMarks[r.node]={kind:'ghost',teamId:t.id,round:room.round};log(room,`🐾 ${teamLabel(t)} 유령 발자국 설치 · ${r.node}`);
  }
@@ -562,7 +643,7 @@ function resolveDilemmas(room,now=Date.now(),force=false){
  }return changed;
 }
 function publicState(room,p,online={}){const mine=p.teamId?room.teams[p.teamId]:null;const players=room.players.map((x,i)=>({id:x.id,name:x.name,teamIndex:x.teamIndex,teamId:x.teamId,isHost:x.id===room.hostId,online:!x.left&&!!online[x.id],left:!!x.left}));
- const teams=room.teamOrder.map(id=>{const t=room.teams[id];return {id:t.id,name:t.name,color:t.color,members:t.members,pieces:t.pieces,augments:(p.teamId===t.id||!has(t,'n03')||t.hiddenThrough<room.round)?t.augments:t.augments.map(a=>a===t.hiddenAugment?'hidden':a),copiedAugments:(t.copies||[]).filter(e=>e.expiresRound>=room.round),sealedAugments:(t.seals||[]).filter(e=>e.expiresRound>=room.round),charges:t.charges||{},secretHistory:t.secretHistory||[],secretModifier:t.secretModifier||0,eliminated:!!t.eliminated,finished:t.pieces.filter(x=>x.node==='done').length,captures:t.captures,tosses:t.tosses,footprints:t.footprints};});
+ const teams=room.teamOrder.map(id=>{const t=room.teams[id];return {id:t.id,name:t.name,color:t.color,members:t.members,pieces:t.pieces,augments:(p.teamId===t.id||!has(t,'n03')||t.hiddenThrough<room.round)?t.augments:t.augments.map(a=>a===t.hiddenAugment?'hidden':a),copiedAugments:(t.copies||[]).filter(e=>e.expiresRound>=room.round),sealedAugments:(t.seals||[]).filter(e=>e.expiresRound>=room.round),charges:t.charges||{},secretHistory:t.secretHistory||[],secretModifier:t.secretModifier||0,eliminated:!!t.eliminated,finished:t.pieces.filter(x=>x.node==='done').length,captures:t.captures,tosses:t.tosses,footprints:t.footprints,sharedStepBias:t.sharedStepBias||0,sharedWardCharges:(t.sharedWardUntil||0)>=room.round?(t.sharedWardCharges||0):0,pendingSharedToken:!!t.pendingSharedToken};});
  const myMoveOptions={};
  if(room.status==='playing'&&room.turn&&mine&&room.turn.teamId===mine.id&&
     (room.turn.playerId===p.id||(room.mode==='team'&&has(mine,'n05')))){
@@ -582,4 +663,4 @@ function publicState(room,p,online={}){const mine=p.teamId?room.teams[p.teamId]:
  if(room.draft)result.draft={stage:room.draft.stage,selectedTeams:Object.keys(room.draft.picked),totalTeams:survivingTeams(room).length,expiresAt:room.draft.expiresAt||room.draft.startedAt+getSettings(room).draftSeconds*1000,rerollsLeft:mine?(room.draft.rerollsLeft?.[mine.id]??0):0,offers:mine&&!mine.eliminated&&!room.draft.picked[mine.id]?(room.draft.offers[mine.id]||[]):[],minePicked:mine?(!!room.draft.picked[mine.id]||!!mine.eliminated):false,mineEliminated:!!mine?.eliminated};
  return result;
 }
-module.exports={CHAOS_PRESETS,chaosFor,TIER_ODDS,AUGMENTS,SECRET_AUGMENTS,ALL_AUGMENTS,BY_ID,SECRET_OFFER_CHANCE,sampleOffer,chooseSecretOutcome,applySecretAugment,survivingTeams,COLORS,TEAM_NAMES,NODES,OUTER,TRACKS,DRAFT_ROUNDS,DEFAULT_SETTINGS,DRAFT_TIME_OPTIONS,REROLL_OPTIONS,NAK_RATE_OPTIONS,TEAM_ONLY_AUGMENTS,RARE_EVENT_CHANCE,RARE_EVENTS,triggerRareEvent,updateSettings,rerollAugments,resolveDraftTimeout,createRoom,addPlayer,auth,chooseTeam,kick,leaveLobby,leaveGame,stopGame,resetGame,handleDisconnectedTurn,autoDraft,skipTurn,begin,chooseAugment,roll,move,activatePower,resolveDilemma,resolveDilemmas,publicState,previewMove,computeMove};
+module.exports={CHAOS_PRESETS,chaosFor,TIER_ODDS,AUGMENTS,SECRET_AUGMENTS,ALL_AUGMENTS,BY_ID,SECRET_OFFER_CHANCE,sampleOffer,chooseSecretOutcome,applySecretAugment,survivingTeams,COLORS,TEAM_NAMES,NODES,OUTER,TRACKS,DRAFT_ROUNDS,DEFAULT_SETTINGS,DRAFT_TIME_OPTIONS,REROLL_OPTIONS,NAK_RATE_OPTIONS,TEAM_ONLY_AUGMENTS,RARE_EVENT_CHANCE,RARE_EVENTS,eligibleRareEvents,triggerRareEvent,updateSettings,rerollAugments,resolveDraftTimeout,createRoom,addPlayer,auth,chooseTeam,kick,leaveLobby,leaveGame,stopGame,resetGame,handleDisconnectedTurn,autoDraft,skipTurn,begin,chooseAugment,roll,move,activatePower,resolveDilemma,resolveDilemmas,publicState,previewMove,computeMove};

@@ -138,10 +138,10 @@ test('팀전: 다른 팀원이 뽑은 카드는 같은 팀원에게 다시 나�
  assert.throws(()=>G.chooseAugment(r,bob,chosen),/중복/);
 });
 
-test('돌발 이벤트 8종은 서로 다른 효과를 발동하고 모든 이용자에게 공개됨',()=>{
+test('기존 8종 돌발 이벤트는 일반 모드에서도 모두 정상 발동하고 모든 이용자에게 공개됨',()=>{
  assert.equal(G.RARE_EVENT_CHANCE,0.005);
- assert.equal(G.RARE_EVENTS.length,8);
- for(const ev of G.RARE_EVENTS){
+ assert.equal(G.RARE_EVENTS.length,21);
+ for(const ev of G.RARE_EVENTS.filter(e=>!e.chaosOnly)){
    const r=running(2),p=r.players[0],t=r.teams[p.teamId];
    r.round=2; t.augments=[]; const item={id:29,name:'개',steps:2};
    const before=r.turn.throwsRemaining;

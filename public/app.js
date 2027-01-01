@@ -70,7 +70,7 @@ function render(){if(!state)return;$('homeView').classList.add('hidden');$('room
 const CHAOS_INFO={
  normal:{name:'일반',rare:'0.5%',secret:'20%',limit:1,start:2,description:'2라운드부터 윷 1회당 0.5% · 라운드당 최대 1회. 비밀 증강 20%.'},
  chaos:{name:'혼돈',rare:'25%',secret:'40%',limit:3,start:1,description:'1라운드부터 윷 1회당 25% · 라운드당 최대 3회. 비밀 증강 40%.'},
- total:{name:'완전 혼돈',rare:'75%',secret:'70%',limit:8,start:1,description:'🔥 1라운드부터 윷 1회당 75% · 라운드당 최대 8회! 비밀 증강 70%, 즉시 탈락 위험 주의.'}
+ total:{name:'완전 혼돈',rare:'75%',secret:'70%',limit:8,start:1,description:'🔥 이벤트 75% · 라운드 최대 8회, 차례당 최대 2회 · 같은 이벤트 중복 금지. 강력한 이벤트 5종 제외, 신규 8종 추가. 비밀 증강 70%.'}
 };
 function updateChaosDescription(){const key=$('settingChaosMode')?.value||'normal';$('chaosModeDetails').textContent=(CHAOS_INFO[key]||CHAOS_INFO.normal).description;}
 function renderLobby(){const mine=myPlayer();$('memberCount').textContent=`${state.players.length}/10`;$('modeBadge').textContent=state.mode==='team'?'⚔ 2인 팀전':'♟ 개인전';
@@ -93,7 +93,7 @@ function renderLobby(){const mine=myPlayer();$('memberCount').textContent=`${sta
 function renderRareHistory(){
  const history=state?.rareEventHistory||[];
  const eventMode=CHAOS_INFO[state?.settings?.chaosMode||'normal']||CHAOS_INFO.normal;
- $('rareHistory').innerHTML=history.length?'<div class="rare-history-label">🌠 돌발 이벤트 기록</div>'+history.slice(0,4).map(e=>`<div class="rare-history-row"><span>${escapeHtml(e.emoji)}</span><div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.round)}라운드 · ${escapeHtml(e.teamName)} 진영</small></div></div>`).join(''):`<div class="rare-history-empty">🌠 ${eventMode.name} 모드 · ${eventMode.start}라운드부터 ${eventMode.rare} 확률로 등장해요.</div>`;
+ $('rareHistory').innerHTML=history.length?'<div class="rare-history-label">🌠 돌발 이벤트 기록</div>'+history.slice(0,4).map(e=>`<div class="rare-history-row"><span>${escapeHtml(e.emoji)}</span><div><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.round)}라운드 · ${e.scope==='all'?'모든 진영 적용':escapeHtml(e.teamName)+' 진영'}</small></div></div>`).join(''):`<div class="rare-history-empty">🌠 ${eventMode.name} 모드 · ${eventMode.start}라운드부터 ${eventMode.rare} 확률로 등장해요.</div>`;
 }
 function syncRareEvent(){
  const ev=state?.rareEvent;
@@ -105,7 +105,7 @@ function syncRareEvent(){
  if(Date.now()-ev.at>12000)return;
  $('rareEventSymbol').textContent=ev.emoji;
  $('rareEventName').textContent=ev.name;
- $('rareEventTeam').textContent=`${ev.round}라운드 · ${ev.teamName} 진영에서 발동`;
+ $('rareEventTeam').textContent=ev.scope==='all'?`${ev.round}라운드 · 모든 진영에 동시 적용`:`${ev.round}라운드 · ${ev.teamName} 진영에서 발동`;
  $('rareEventDescription').textContent=ev.detail;
  const info=CHAOS_INFO[state.settings?.chaosMode||'normal']||CHAOS_INFO.normal;
  $('rareEventOdds').textContent=`${info.name} · 윷 1회당 ${info.rare} · 라운드당 최대 ${info.limit}회`;
@@ -177,7 +177,12 @@ function renderAugmentInspector(){
  $('augmentTeamTabs').innerHTML=teams.map(t=>`<button type="button" class="augment-team-tab ${t.id===inspectedTeamId?'active':''}" data-inspect-team="${escapeHtml(t.id)}" aria-pressed="${t.id===inspectedTeamId}" style="--team-color:${t.color}"><i></i>${escapeHtml(t.name)}${t.eliminated?' ☠':''}${t.id===mine?.id?' · 나':''} <span>${t.augments.length}</span></button>`).join('');
  const target=teams.find(t=>t.id===inspectedTeamId)||teams[0];
  const selected=target.augments.map(id=>{const a=augmentMap[id],revealed=(target.secretHistory||[]).find(e=>e.augmentId===id);return `<article class="intel-card rarity-${a?.tier||'silver'}"><span class="intel-icon" aria-hidden="true">${a?augmentImage(a,'intel-augment-image'):'🎭'}</span><div class="intel-body"><div class="intel-meta"><span>${TIERS[a?.tier]||'실버'} 증강 ${(target.sealedAugments||[]).some(x=>x.id===id)?'🔒 봉인 중':''}</span></div><h4>${escapeHtml(a?.name|| (id==='hidden'?'가면극으로 가려짐':id))}</h4><p>${escapeHtml(revealed?.detail||a?.desc||'현재 공개되지 않은 증강입니다.')}</p></div></article>`;}).join('')+(target.copiedAugments||[]).map(x=>`<article class="intel-card rarity-prismatic"><span class="intel-icon">🧬</span><div class="intel-body"><div class="intel-meta">임시 복사 · ${x.expiresRound}R까지</div><h4>${escapeHtml(augmentMap[x.id]?.name||x.id)}</h4><p>${escapeHtml(augmentMap[x.id]?.desc||'')}</p></div></article>`).join('');
- $('augmentInspector').innerHTML=`<div class="inspector-head"><span class="inspector-team-dot" style="background:${target.color}"></span><strong>${escapeHtml(target.name)} ${target.id===mine?.id?'<small>내 진영</small>':'<small>상대 진영</small>'}</strong><span>${target.augments.length}개 보유</span></div>${selected||'<div class="inspector-empty">아직 획득한 증강이 없어요.<br><small>증강 선택이 끝나면 이곳에 표시돼요.</small></div>'}`;
+ const sharedStatus=[
+  target.sharedStepBias>0?'🌬️ 다음 이동 +1칸':target.sharedStepBias<0?'🌫️ 다음 이동 -1칸':null,
+  target.sharedWardCharges>0?'🛡️ 잡기 방어 1회':null,
+  target.pendingSharedToken?'🎍 다음 차례 1칸 이동권':null
+ ].filter(Boolean);
+ $('augmentInspector').innerHTML=`<div class="inspector-head"><span class="inspector-team-dot" style="background:${target.color}"></span><strong>${escapeHtml(target.name)} ${target.id===mine?.id?'<small>내 진영</small>':'<small>상대 진영</small>'}</strong><span>${target.augments.length}개 보유</span></div>${sharedStatus.length?`<div class="shared-event-status" aria-label="공용 돌발 이벤트 효과">${sharedStatus.map(txt=>`<span>${escapeHtml(txt)}</span>`).join('')}</div>`:''}${selected||'<div class="inspector-empty">아직 획득한 증강이 없어요.<br><small>증강 선택이 끝나면 이곳에 표시돼요.</small></div>'}`;
 }
 
 const ACTIVE_POWERS=['n06','n07','n11','n14','n15','n16','n17','n18','n19'];

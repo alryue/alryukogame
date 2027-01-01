@@ -26,11 +26,23 @@ test('일반은 1라운드에 이벤트가 발생하지 않고 2라운드부터 
  assert.ok(G.triggerRareEvent(r,{steps:2},'pouch'));
  assert.equal(G.triggerRareEvent(r,{steps:2},'pouch'),null);
 });
-for(const [mode,cap] of [['chaos',3],['total',8]])test(`${mode} 1라운드부터 돌발 이벤트 ${cap}회까지 가능`,()=>{
- const r=start(mode);
- for(let i=0;i<cap;i++){const ev=G.triggerRareEvent(r,{steps:2},'goblin');assert.ok(ev);assert.equal(ev.round,1);}
+test('혼돈: 1라운드부터 이벤트 3회까지 허용',()=>{
+ const r=start('chaos');
+ for(let i=0;i<3;i++)assert.ok(G.triggerRareEvent(r,{steps:2},'goblin'));
  assert.equal(G.triggerRareEvent(r,{steps:2},'goblin'),null);
  r.round=2;assert.ok(G.triggerRareEvent(r,{steps:2},'moon'));
+});
+test('완전 혼돈: 이벤트별 중복 금지, 한 차례 2회, 라운드 8회 한도',()=>{
+ const r=start('total');
+ const ids=['pouch','wind','moon','cloudbridge','scale','mirror','lotus','draw'];
+ for(let i=0;i<ids.length;i++){
+  if(i%2===0)r.turnSerial++;
+  const ev=G.triggerRareEvent(r,{steps:2},ids[i]);assert.ok(ev,ids[i]);assert.equal(ev.round,1);
+ }
+ r.turnSerial++;
+ assert.equal(G.triggerRareEvent(r,{steps:2},'footprint'),null);
+ r.round=2;r.turnSerial++;
+ assert.ok(G.triggerRareEvent(r,{steps:2},'moon'));
  assert.equal(r.rareEvents[0].round,2);
 });
 test('비밀 증강 확률도 모드에 따라 증가하고 일반 3개 슬롯 중 최대 1장만 대체',()=>{
